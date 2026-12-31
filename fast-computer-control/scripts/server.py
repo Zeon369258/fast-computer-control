@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Fast Computer Control | Copyright (C) 2026 Zeon369258
+# https://github.com/Zeon369258/fast-computer-control | See NOTICE (GPL 7b)
+"""One persistent JSON-RPC MCP session per local client. No listener."""
+import sys,os,json,time,traceback
+from native import guard,require,edit_batch,url
+from contextlib import ExitStack
+resources=ExitStack()
+live={}
+browser=page=sheet=None
+def open_local():
+    global browser,page
+    from urllib.parse import urlsplit
+    from playwright.sync_api import sync_playwright
+    u=urlsplit(url)
+    require(u.scheme=='http' and u.hostname=='127.0.0.1' and not u.username,'loopback only')
+    if not browser:
+        pw=resources.enter_context(sync_playwright())
+        browser=pw.chromium.launch(channel='chrome')
+        resources.callback(browser.close)
+        page=browser.new_page(service_workers='block',accept_downloads=False)
+        page.set_default_timeout(2000)
+        page.context.route('**/*',lambda r:r.continue_() if r.request.url==url and r.request.method=='GET' else r.abort())
+        page.context.route_web_socket('**/*',lambda ws:ws.close())
+    page.goto(url)
+    return page.title()
+FORM="""({fields,button,expected,url})=>{
+ if(location.href!==url)throw Error('scope')
+ const one=xs=>{if(xs.length!==1)throw Error('ambiguous');return xs[0]}
+ const ready=e=>e && e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}) && !e.matches(':disabled') && !e.closest('[inert]')
+ const labels=Array.from(document.querySelectorAll('label'))
+ const pairs=Object.entries(fields).map(([k,v])=>{
+ const e=one(labels.filter(l=>l.textContent.trim()===k)).control
+ if(!ready(e)||e.tagName!=='INPUT'||e.type!=='text'||e.readOnly||e.value!=='')throw Error('field')
+ return [e,v]})
+ const b=one(Array.from(document.querySelectorAll('button')).filter(x=>x.innerText.trim()===button))
+ const out=one(document.querySelectorAll('output'))
+ if(!ready(b)||b.form||!b.isConnected||!ready(out))throw Error('button')
+ const observer=new MutationObserver(()=>{})
+ observer.observe(out,{childList:true,characterData:true,subtree:true})
+ try {
+ for(const [e,v] of pairs){
+ if(!e.isConnected||!ready(e)||e.value!==''||location.href!==url)throw Error('changed')
+ e.focus();if(document.activeElement!==e)throw Error('focus')
+ e.value=v;e.dispatchEvent(new InputEvent('input',{bubbles:true,data:v,inputType:'insertText'}))
+ e.dispatchEvent(new Event('change',{bubbles:true}))}
+ if(!pairs.every(([e,v])=>e.isConnected&&e.value===v)||!ready(b)||b.form||location.href!==url||b.innerText.trim()!==button)throw Error('before check')
+ b.click()
+ if(!observer.takeRecords().length||!out.isConnected||out.innerText!==expected||location.href!==url||!pairs.every(([e])=>e.value===''))throw Error('verify')
+ return 'verified'
+ }finally{observer.disconnect()}
+}"""
+def form(fields,check_button,expected):
+    require(page and isinstance(fields,dict) and 0<len(fields)<=32 and all(isinstance(v,str) and len(v)<=500 for v in fields.values()),'fields')
+    return page.evaluate(FORM,dict(fields=fields,button=check_button,expected=expected,url=url))
+
+def perform(job):
+    global sheet
+    guard()
+    kind=job.get('kind')
+    if not kind:
+        inferred=[name for key,name in [('rows','wps'),('actions','desktop'),('fields','form'),('sku','inventory'),('query','wechat'),('path','site')] if key in job]
+        require(len(inferred)==1,'ambiguous route')
+        kind=inferred[0]
+    if kind=='desktop':
+        actions=[]
+        for a in job['actions']:
+            require(not ('source' in a and (a.get('events') or a.get('click'))),'ambiguous')
+            op='copy' if 'source' in a else ('input' if a.get('events') else 'directed' if a.get('click') else 'write')
+            actions.append(dict(a,op=op))
+        return edit_batch(job['target'],actions,job.get('control',101))
+    if kind=='form':
+        if not page: open_local()
+        return form(job['fields'],job['check_button'],job['expected'])
+    if kind=='wps':
+        from office import Scratch
+        if not sheet:
+            sheet=Scratch()
+            resources.callback(sheet.close)
+        require(not job.get('export') or bool(os.getenv('FCC_EXPORT_DIR')),'export disabled')
+        result=sheet.write(job['rows'])
+        if job.get('export') is True: result['file']=sheet.export()
+        return result
+    if kind=='status':
+        return dict(pid=os.getpid(),browser=bool(browser),wps=bool(sheet),version='0.4.1')
+    if kind in ("wechat","inventory","remote_view","remote_scroll","remote_check","office_online","inspect"):
+        require(kind in os.getenv("FCC_ENABLE","").split(","),"adapter disabled")
+    if kind in ('site','inventory','wechat','remote_check','remote_view','remote_scroll'):
+        from accelerate import run
+        return run(dict(job,kind=kind),resources,live)
+    from routes import route
+    return route(job)
+S={'type':'string'}
+O={'type':'object'}
+A={'type':'array','items':O}
+def tool(name,desc,props,required):
+    return dict(name=name,description=desc,inputSchema=dict(type='object',properties=props,required=required,additionalProperties=False))
+tools=[tool('auto','Authorized jobs. query=Weixin local search only, sku=visible ERP inventory, path=configured public site, compare=true for reversible speed tests. remote_check requires an armed WPS test window and machine. Infer route from rows (WPS), fields (local test form), actions (pinned EDIT) or explicit kind. Desktop accepts before, value and optional source, events or click. Reuses one session. No external submissions.',{'jobs':{'type':'array','minItems':1,'maxItems':64,'items':{'type':'object','properties':{'kind':{'enum':['status','desktop','form','wps','inspect','office_online','sku','site','inventory','wechat','remote_check','remote_view','remote_scroll']},'query':S,'sku':S,'summary':{'type':'boolean'},'path':S,'click':{'type':'boolean'},'compare':{'type':'boolean'},'machine':S,'token':S,'direction':{'enum':['up','down']},'armed':{'type':'boolean'},'app':S,'export':{'type':'boolean'},'target':S,'control':{'type':'integer'},'actions':A,'fields':O,'check_button':S,'expected':S,'rows':{'type':'array','items':{'type':'array'}}}}}},['jobs']),
+tool('open_local','Open the preconfigured local test page.',{},[]),
+tool('form','Fill empty local text fields, check and verify reset.',{'fields':O,'check_button':S,'expected':S},['fields','check_button','expected']),
+tool('edit_batch','Guarded Win32 EDIT copy/write/input. Steps require op, before and value.',{'actions':A,'control':{'type':'integer'},'target':S},['actions','target'])]
+def auto(jobs):
+    require(isinstance(jobs,list) and 0<len(jobs)<=64,'batch size')
+    results=[]
+    for i,job in enumerate(jobs):
+        try: results.append(perform(job))
+        except Exception as e: raise RuntimeError(f'job {i}: {type(e).__name__}') from None
+    return json.dumps(results,ensure_ascii=False)
+handlers=dict(auto=auto,open_local=open_local,form=form,edit_batch=edit_batch)
+def dispatch(m):
+    method=m['method']
+    p=m.get('params',{})
+    if method=='initialize':
+        ver=p.get('protocolVersion')
+        return dict(protocolVersion=ver if ver in ('2024-11-05','2025-03-26','2025-06-18','2025-11-25') else '2025-11-25',capabilities={'tools':{}},serverInfo={'name':'fast-computer-control','version':'0.4.1'})
+    if method=='ping': return {}
+    if method=='tools/list': return dict(tools=tools)
+    if method!='tools/call': raise KeyError()
+    name=p['name']
+    require(name in handlers,'unknown tool')
+    try:
+        guard()
+        result=handlers[name](**p.get('arguments',{}))
+        return dict(content=[dict(type='text',text=result)])
+    except Exception as e:
+        if os.getenv('FCC_DEBUG')=='1':traceback.print_exc(file=sys.stderr)
+        return dict(isError=True,content=[dict(type='text',text=str(e) if type(e) in (ValueError,RuntimeError) else type(e).__name__)])
+def serve():
+    for line in sys.stdin.buffer:
+        reply={'jsonrpc':'2.0','id':None}
+        try:
+            m=json.loads(line)
+            if 'id' not in m: continue
+            reply['id']=m['id']
+            reply['result']=dispatch(m)
+        except Exception as e:
+            reply['error']=dict(code=-32601 if isinstance(e,KeyError) else -32602,message='Invalid method or parameters')
+        sys.stdout.buffer.write(json.dumps(reply,ensure_ascii=True,separators=(',',':')).encode()+b'\n')
+        sys.stdout.buffer.flush()
+if __name__=='__main__':
+    with resources: serve()

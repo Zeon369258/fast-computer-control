@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Fast Computer Control | Copyright (C) 2026 Zeon369258
+# https://github.com/Zeon369258/fast-computer-control | See NOTICE (GPL 7b)
+"""Current-user Windows deployment, inspect before running. No admin required."""
+import sys,os,json,hashlib,subprocess,shutil,tomllib,re,datetime,platform
+from pathlib import Path
+from importlib import metadata
+from uuid import uuid4
+ROOT=Path(__file__).resolve().parent
+NAME='fast-computer-control'
+HOME=Path(os.environ.get('CODEX_HOME') or Path.home()/'.codex').expanduser().resolve()
+SRC=ROOT/NAME
+DEST=HOME/'skills'/NAME
+RT=HOME/'runtimes'/'fcc041'
+PY=RT/'Scripts'/'python.exe'
+CFG=HOME/'config.toml'
+RULES=HOME/'AGENTS.md'
+VERSION='0.4.1'
+OLD='2db434a43199e1123e996f2504b55c193d97df861a0644fd903d80faa4a449d7'
+def require(ok,err):
+    if not ok:raise RuntimeError(err)
+def digest(folder):
+    h=hashlib.sha256()
+    for p in sorted(x for x in folder.rglob('*') if x.is_file() and '__pycache__' not in x.parts):
+        require(not p.is_symlink(),'symlink')
+        h.update(p.relative_to(folder).as_posix().encode()+b'\0'+p.read_bytes())
+    return h.hexdigest()
+def content(p):return p.read_bytes() if p.exists() else b''
+def replace(p,b):
+    tmp=p.with_name(p.name+'.'+uuid4().hex+'.tmp')
+    with tmp.open('xb') as f:f.write(b)
+    os.replace(tmp,p)
+def parse(b):return tomllib.loads(b.decode('utf-8-sig'))
+def plan():
+    require(os.name=='nt' and sys.maxsize>2**32 and (3,11)<=sys.version_info[:2]<(3,14),'Use Windows x64 Python 3.11-3.13')
+    require(HOME.is_absolute() and HOME!=HOME.parent and HOME.is_dir(),'Check CODEX_HOME')
+    require(all(not p.is_symlink() and p.resolve()==p for p in (DEST,CFG,RULES,RT)),'links or junctions: review manually')
+    require(digest(SRC)==(ROOT/'skill.sha256').read_text().strip(),'package mismatch')
+    current=digest(DEST) if DEST.exists() else None
+    require(current in (None,OLD,digest(SRC)),'Existing Skill differs. Review before merging.')
+    a,c=content(RULES),content(CFG)
+    txt=a.decode('utf-8-sig')
+    block=(SRC/'rules.md').read_text('utf-8').strip()
+    rx=r'(?ms)^<!-- FCC:[^>\n]+-->\r?\n.*?^<!-- /FCC -->'
+    matches=list(re.finditer(rx,txt))
+    require(len(matches)==txt.count('<!-- FCC:')==txt.count('<!-- /FCC -->') and len(matches)<=1,'rules conflict')
+    if matches:
+        m=matches[0]
+        require(m.group().strip()==block or (current==OLD and m.group().strip()==(DEST/'rules.md').read_text('utf-8').strip()),'local rule differs')
+        a2=a.replace(m.group().encode(),block.encode(),1)
+    else:a2=a+(b'\n\n' if a else b'')+block.encode()+b'\n'
+    cfg=parse(c)
+    section=cfg.setdefault('mcp_servers',{})
+    params=dict(command=str(PY),args=['-B',str(DEST/'scripts/server.py')],startup_timeout_sec=20,tool_timeout_sec=45)
+    if NAME in section:
+        prior=section[NAME]
+        require(current and prior.get('args')==params['args'] and prior.get('enabled',True),'custom MCP definition')
+        path=prior['command']
+        require(Path(path) in (PY,HOME/'runtimes/fcc04/Scripts/python.exe'),'custom MCP path')
+        if path==str(PY):c2=c
+        else:
+            line=('command = '+json.dumps(path)).encode()
+            require(c.count(line)==1,'custom command formatting')
+            c2=c.replace(line,('command = '+json.dumps(str(PY))).encode(),1)
+        prior['command']=str(PY)
+    else:
+        section[NAME]=params
+        c2=c+('\n\n[mcp_servers.'+NAME+']\n'+''.join(k+' = '+json.dumps(v,ensure_ascii=False)+'\n' for k,v in params.items())).encode()
+    require(parse(c2)==cfg and a2.count(block.encode())==1,'config delta')
+    print('target',platform.node(),HOME,VERSION,'installed',current or 'new',flush=True)
+    return a,c,a2,c2,current
+def setup():
+    if not RT.exists():
+        subprocess.run([sys.executable,'-m','venv',str(RT)],check=True)
+    require((RT/'pyvenv.cfg').is_file() and PY.exists(),'venv')
+    subprocess.run([str(PY),'-m','pip','install','--disable-pip-version-check','--only-binary=:all:','-q','-r',str(SRC/'requirements.txt')],check=True)
+def test(folder):
+    subprocess.run([str(PY),'-B',str(folder/'scripts/verify.py')],check=True,timeout=60)
+def verify():
+    a,c,a2,c2,current=plan()
+    require(current==digest(SRC) and a==a2 and c==c2,'release missing')
+    test(DEST)
+    print('VERIFIED',VERSION,current,flush=True)
+def install():
+    a,c,a2,c2,current=plan()
+    if current==digest(SRC) and a==a2 and c==c2 and PY.exists():return verify()
+    setup()
+    test(SRC)
+    stamp=datetime.datetime.now().strftime('%Y%m%d-%H%M%S')+'-'+uuid4().hex[:6]
+    bak=HOME/'backups'/('fcc041-'+stamp)
+    bak.mkdir(parents=True)
+    for p in (RULES,CFG):
+        if p.exists():shutil.copy2(p,bak/p.name)
+    print('backup',bak,flush=True)
+    prepared=bak/'staging'
+    shutil.copytree(SRC,prepared,ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
+    require(digest(prepared)==digest(SRC),'copy')
+    DEST.parent.mkdir(exist_ok=True)
+    require(content(RULES)==a and content(CFG)==c and (digest(DEST) if DEST.exists() else None)==current,'concurrent edit')
+    if current:os.replace(DEST,bak/'previous')
+    try:
+        os.replace(prepared,DEST)
+        require(content(CFG)==c,'changed config')
+        replace(CFG,c2)
+        require(content(RULES)==a,'changed rules')
+        replace(RULES,a2)
+        verify()
+    except BaseException:
+        if content(CFG)==c2:replace(CFG,c)
+        if content(RULES)==a2:replace(RULES,a)
+        if DEST.exists() and digest(DEST)==digest(SRC):os.replace(DEST,bak/'failed')
+        if (bak/'previous').exists() and not DEST.exists():os.replace(bak/'previous',DEST)
+        raise
+if __name__=='__main__':
+    {'--install':install,'--check':verify,'--plan':plan}[sys.argv[1] if len(sys.argv)>1 else '--plan']()

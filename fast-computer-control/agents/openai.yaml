@@ -1,0 +1,6 @@
+interface:
+  display_name: "本地快速操控 V0.4.1"
+  short_description: "选择授权范围内的高速操控方式，复用本地会话并核验结果"
+  default_prompt: "使用 $fast-computer-control 为这项重复操作选路并验证结果。"
+policy:
+  allow_implicit_invocation: true
