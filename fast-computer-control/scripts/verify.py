@@ -30,7 +30,10 @@ def run(full=False):
                 return None if fail else json.loads(x)
             status=dict(kind='status')
             start=go(status)[0]
-            check(start['version']=='0.4.1','version')
+            check(start['version']=='0.5.0','version')
+            check(go(dict(kind='capabilities'))[0]['trace']['outcome']=='ok','trace')
+            go(dict(kind='windows',op='click',target='Unknown'),fail=True)
+            go(dict(kind='web',url='http://localhost/admin'),fail=True)
             check(len(c.tools)==4,'tools')
             go(dict(kind='desktop',target='Unknown',actions=[dict(value='x',before='')]),fail=True)
             go(dict(kind='desktop',target='Unknown',actions=[dict(value='x',before='',events=True,source='x')]),fail=True)
@@ -44,6 +47,7 @@ def run(full=False):
             go(*([status]*65),fail=True)
             print('scope and batch checks passed')
             if full:
+                check(go(dict(kind='wps',rows=[['00123',12],['12',6]]))[0]['verified'],'identifier types')
                 x=go(dict(kind='wps',rows=[['Sample',123],['Verified',456]],export=True))[0]
                 from zipfile import ZipFile
                 with ZipFile(Path(root)/x['file']) as z:

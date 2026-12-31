@@ -33,16 +33,17 @@ def choose(key,routes,compare=False):
     winner['comparison']={x['route']:x['ms'] for x in results}
     return winner
 class Public:
-    def __init__(self,resources):
+    def __init__(self,resources,config=None):
         self.resources=resources
         self.browser=None
         self.http=None
-        self.home=os.getenv("FCC_PUBLIC_ORIGIN","").rstrip("/")
+        config=config or {}
+        self.home=config.get("origin") or os.getenv("FCC_PUBLIC_ORIGIN","").rstrip("/")
         u=urlsplit(self.home)
         require(u.scheme=="https" and u.hostname and re.fullmatch(r"[a-z0-9.-]+",u.hostname) and self.home=="https://"+u.hostname,"configure HTTPS origin")
         self.host=u.hostname
-        self.paths=set(os.getenv("FCC_PUBLIC_PATHS","/").split(","))
-        self.title=os.getenv("FCC_TITLE_CONTAINS","").strip()
+        self.paths=set(config.get("paths",os.getenv("FCC_PUBLIC_PATHS","/").split(",")))
+        self.title=config.get("title") or os.getenv("FCC_TITLE_CONTAINS","").strip()
         require(self.title,"configure title check")
     def path(self,path):
         require(path in self.paths and re.fullmatch(r"/[a-zA-Z0-9/_-]*",path) and "//" not in path,"outside public scope")
@@ -83,11 +84,20 @@ class Public:
             pw=self.resources.enter_context(sync_playwright())
             self.browser=pw.chromium.launch(channel='chrome')
             self.resources.callback(self.browser.close)
-            self.page=self.browser.new_page(service_workers='block',accept_downloads=False)
+            self.page=self.browser.new_page(service_workers='block',accept_downloads=False,java_script_enabled=False)
             self.page.set_default_timeout(9500)
-            self.page.context.route('**/*',lambda r:r.continue_() if r.request.url.startswith(self.home+'/') and r.request.method=='GET' and r.request.resource_type in ('document','script','stylesheet') and (r.request.resource_type!='document' or r.request.url in (self.home+'/',self.dest)) else r.abort())
+            def scoped(route):
+                req=route.request
+                if req.method!='GET' or req.resource_type!='document' or req.url not in self.allowed:
+                    return route.abort()
+                response=route.fetch(max_redirects=0,timeout=8500)
+                if response.status!=200:return route.abort()
+                route.fulfill(response=response)
+            self.page.context.route('**/*',scoped)
             self.page.context.route_web_socket('**/*',lambda ws:ws.close())
-        self.dest=dest
+        self.allowed={dest}
+        if click:self.allowed.add(self.path('/'))
+        guard()
         page=self.page
         r=page.goto(self.home+'/' if click else dest,wait_until='domcontentloaded')
         require(r and r.status==200,'status')
@@ -102,8 +112,30 @@ class Public:
         return self.validate(dict(title=page.title(),h1=h.text_content()))
     def run(self,job):
         path=job.get('path','/products')
+        if job.get('links'):
+            require(not job.get('click') and not job.get('compare'),'one mode')
+            def links():
+                result=self.navigate(path)
+                hrefs=self.page.locator('a[href]').evaluate_all('(a)=>a.map(x=>x.href)')
+                require(self.page.url==self.path(path),'changed')
+                result['links']=sorted({self.path(x) for x in self.paths}.intersection(hrefs))
+                return result
+            return timed('links','playwright_links',links)
         if job.get('click'):return timed('navigation','playwright_click',lambda:self.navigate(path,True))
-        return choose('page'+path,{'https':lambda:self.direct(path),'playwright':lambda:self.navigate(path)},job.get('compare',False))
+        key=self.home+path
+        routes={'https':lambda:self.direct(path),'playwright':lambda:self.navigate(path)}
+        if job.get('compare'):return choose(key,routes,True)
+        def safe_read():
+            try:return self.direct(path)
+            except (TimeoutError,ConnectionError):
+                if self.http:self.http.close()
+                raise RetryRead()
+        routes['https']=safe_read
+        try:return choose(key,routes)
+        except RetryRead:
+            return dict(timed(key,'playwright',routes['playwright']),fallback='https_connection')
+
+class RetryRead(Exception):pass
 
 def erp(job):
     from desktop import Inventory
@@ -114,9 +146,25 @@ def erp(job):
 
 def run(job,resources,state):
     kind=job['kind']
-    if kind=='site':
-        if 'site' not in state:state['site']=Public(resources)
-        return state['site'].run(job)
+    if kind in ('site','web'):
+        url=job.get('url')
+        origin=os.getenv('FCC_PUBLIC_ORIGIN','').rstrip('/')
+        config=None
+        if url is not None or kind=='web':
+            u=urlsplit(url)
+            host='https://'+u.netloc
+            path=u.path or '/'
+            require(host+path==url or (url==host and path=='/'),'exact HTTPS URL')
+            require(job.get('path',path)==path,'path mismatch')
+            if host!=origin:
+                config=json.loads(os.getenv('FCC_SITES','{}'))[host]
+                require(config['paths'] and config['title'],'site config')
+                config=dict(config,origin=host)
+            origin=host
+            job=dict(job,path=path)
+        key=('site',origin)
+        if key not in state:state[key]=Public(resources,config)
+        return state[key].run(job)
     if kind=='inventory':return erp(job)
     if kind=='wechat':
         from wx import run_search

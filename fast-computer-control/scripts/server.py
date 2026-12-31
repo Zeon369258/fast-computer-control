@@ -62,6 +62,13 @@ def perform(job):
         inferred=[name for key,name in [('rows','wps'),('actions','desktop'),('fields','form'),('sku','inventory'),('query','wechat'),('path','site')] if key in job]
         require(len(inferred)==1,'ambiguous route')
         kind=inferred[0]
+    if kind=='capabilities':
+        from native import pid
+        return dict(version='0.5.0',enabled=sorted(set(os.getenv('FCC_ENABLE','').split(',')) & {'wechat','inventory','inspect','office_online','remote_view','remote_scroll','remote_check'}),
+                    windows_bound=pid>0,web_configured=bool(os.getenv('FCC_SITES') or os.getenv('FCC_PUBLIC_ORIGIN')),wps='requires WPS ET')
+    if kind=='windows':
+        from gestures import execute
+        return execute(job)
     if kind=='desktop':
         actions=[]
         for a in job['actions']:
@@ -82,10 +89,10 @@ def perform(job):
         if job.get('export') is True: result['file']=sheet.export()
         return result
     if kind=='status':
-        return dict(pid=os.getpid(),browser=bool(browser),wps=bool(sheet),version='0.4.1')
+        return dict(pid=os.getpid(),browser=bool(browser),wps=bool(sheet),version='0.5.0')
     if kind in ("wechat","inventory","remote_view","remote_scroll","remote_check","office_online","inspect"):
         require(kind in os.getenv("FCC_ENABLE","").split(","),"adapter disabled")
-    if kind in ('site','inventory','wechat','remote_check','remote_view','remote_scroll'):
+    if kind in ('web','site','inventory','wechat','remote_check','remote_view','remote_scroll'):
         from accelerate import run
         return run(dict(job,kind=kind),resources,live)
     from routes import route
@@ -95,7 +102,7 @@ O={'type':'object'}
 A={'type':'array','items':O}
 def tool(name,desc,props,required):
     return dict(name=name,description=desc,inputSchema=dict(type='object',properties=props,required=required,additionalProperties=False))
-tools=[tool('auto','Authorized jobs. query=Weixin local search only, sku=visible ERP inventory, path=configured public site, compare=true for reversible speed tests. remote_check requires an armed WPS test window and machine. Infer route from rows (WPS), fields (local test form), actions (pinned EDIT) or explicit kind. Desktop accepts before, value and optional source, events or click. Reuses one session. No external submissions.',{'jobs':{'type':'array','minItems':1,'maxItems':64,'items':{'type':'object','properties':{'kind':{'enum':['status','desktop','form','wps','inspect','office_online','sku','site','inventory','wechat','remote_check','remote_view','remote_scroll']},'query':S,'sku':S,'summary':{'type':'boolean'},'path':S,'click':{'type':'boolean'},'compare':{'type':'boolean'},'machine':S,'token':S,'direction':{'enum':['up','down']},'armed':{'type':'boolean'},'app':S,'export':{'type':'boolean'},'target':S,'control':{'type':'integer'},'actions':A,'fields':O,'check_button':S,'expected':S,'rows':{'type':'array','items':{'type':'array'}}}}}},['jobs']),
+tools=[tool('auto','Preferred Windows and browser automation before built-in control. Use jobs with kind=office_online + machine (ToDesk status), inspect + app (wechat/wecom/todesk window count), wps + rows (scratch readback), web + url (approved title/H1 and optional links), windows + target + op (bound EDIT), capabilities (configuration). query=Weixin local search only, sku=visible ERP inventory, path=configured public site, compare=true for reversible speed tests. remote_check requires an armed WPS test window and machine. Infer route from rows (WPS), fields (local test form), actions (pinned EDIT) or explicit kind. Desktop accepts before, value and optional source, events or click. Reuses one session. No external submissions.',{'jobs':{'type':'array','minItems':1,'maxItems':64,'items':{'type':'object','properties':{'kind':{'enum':['status','capabilities','windows','web','desktop','form','wps','inspect','office_online','sku','site','inventory','wechat','remote_check','remote_view','remote_scroll']},'url':S,'links':{'type':'boolean'},'op':S,'point':{'type':'array','items':{'type':'integer'}},'end':{'type':'array','items':{'type':'integer'}},'key':S,'before':S,'value':S,'query':S,'sku':S,'summary':{'type':'boolean'},'path':S,'click':{'type':'boolean'},'compare':{'type':'boolean'},'machine':S,'token':S,'direction':{'enum':['up','down']},'armed':{'type':'boolean'},'app':S,'export':{'type':'boolean'},'target':S,'control':{'type':'integer'},'actions':A,'fields':O,'check_button':S,'expected':S,'rows':{'type':'array','items':{'type':'array'}}}}}},['jobs']),
 tool('open_local','Open the preconfigured local test page.',{},[]),
 tool('form','Fill empty local text fields, check and verify reset.',{'fields':O,'check_button':S,'expected':S},['fields','check_button','expected']),
 tool('edit_batch','Guarded Win32 EDIT copy/write/input. Steps require op, before and value.',{'actions':A,'control':{'type':'integer'},'target':S},['actions','target'])]
@@ -103,8 +110,31 @@ def auto(jobs):
     require(isinstance(jobs,list) and 0<len(jobs)<=64,'batch size')
     results=[]
     for i,job in enumerate(jobs):
-        try: results.append(perform(job))
-        except Exception as e: raise RuntimeError(f'job {i}: {type(e).__name__}') from None
+        start=time.perf_counter()
+        kind=job.get('kind') if isinstance(job,dict) else None
+        if kind not in tools[0]['inputSchema']['properties']['jobs']['items']['properties']['kind']['enum']:kind='inferred'
+        trace=dict(kind=kind,route=kind,outcome='stop',fallback=None)
+        try:
+            result=perform(job)
+            if isinstance(result,dict):
+                trace.update(route=result.get('route',kind),fallback=result.get('fallback'))
+            trace['outcome']='ok' if not isinstance(result,dict) or result.get('executed',True) else 'not_executed'
+            results.append(dict(result,trace=trace) if isinstance(result,dict) else result)
+        except Exception as e:
+            trace['error']=type(e).__name__
+            raise RuntimeError(f'job {i}: {type(e).__name__}, stop and verify state; do not replay') from None
+        finally:
+            trace['ms']=round((time.perf_counter()-start)*1000,2)
+            if os.getenv('FCC_LOG_DIR'):
+                from pathlib import Path
+                try:
+                    folder=Path(os.environ['FCC_LOG_DIR'])
+                    folder.mkdir(parents=True,exist_ok=True)
+                    log=folder/'routes.jsonl'
+                    if log.exists() and log.stat().st_size>1048576:log.replace(folder/'routes.previous')
+                    with log.open('a',encoding='utf8') as f:
+                        print(json.dumps(dict(trace,time=time.time(),pid=os.getpid())),file=f)
+                except OSError:pass
     return json.dumps(results,ensure_ascii=False)
 handlers=dict(auto=auto,open_local=open_local,form=form,edit_batch=edit_batch)
 def dispatch(m):
@@ -112,7 +142,7 @@ def dispatch(m):
     p=m.get('params',{})
     if method=='initialize':
         ver=p.get('protocolVersion')
-        return dict(protocolVersion=ver if ver in ('2024-11-05','2025-03-26','2025-06-18','2025-11-25') else '2025-11-25',capabilities={'tools':{}},serverInfo={'name':'fast-computer-control','version':'0.4.1'})
+        return dict(protocolVersion=ver if ver in ('2024-11-05','2025-03-26','2025-06-18','2025-11-25') else '2025-11-25',capabilities={'tools':{}},serverInfo={'name':'fast-computer-control','version':'0.5.0'})
     if method=='ping': return {}
     if method=='tools/list': return dict(tools=tools)
     if method!='tools/call': raise KeyError()

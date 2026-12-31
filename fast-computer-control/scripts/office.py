@@ -48,7 +48,10 @@ class Scratch:
         region=self.tab.Range(self.tab.Cells(1,1),self.tab.Cells(len(rows),n))
         if self.previous is not None:self.previous.ClearContents()
         expected=tuple(tuple(r) for r in rows)
+        region.NumberFormat='@'
         region.Value2=expected if len(rows)*n>1 else rows[0][0]
+        # Preserve text identifiers during assignment without changing numeric values.
+        region.NumberFormat='General'
         self.previous=region
         actual=region.Value2
         if len(rows)*n==1:actual=((actual,),)

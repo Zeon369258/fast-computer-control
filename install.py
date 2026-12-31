@@ -11,12 +11,13 @@ NAME='fast-computer-control'
 HOME=Path(os.environ.get('CODEX_HOME') or Path.home()/'.codex').expanduser().resolve()
 SRC=ROOT/NAME
 DEST=HOME/'skills'/NAME
-RT=HOME/'runtimes'/'fcc041'
+RT=HOME/'runtimes'/'fcc05'
 PY=RT/'Scripts'/'python.exe'
 CFG=HOME/'config.toml'
 RULES=HOME/'AGENTS.md'
-VERSION='0.4.1'
+VERSION='0.5.0'
 OLD='2db434a43199e1123e996f2504b55c193d97df861a0644fd903d80faa4a449d7'
+OLD={OLD,'835499c2f4a1191f350e8450f8d300f993f4264eb16dbb63658ca830cb72983a'}
 def require(ok,err):
     if not ok:raise RuntimeError(err)
 def digest(folder):
@@ -37,7 +38,7 @@ def plan():
     require(all(not p.is_symlink() and p.resolve()==p for p in (DEST,CFG,RULES,RT)),'links or junctions: review manually')
     require(digest(SRC)==(ROOT/'skill.sha256').read_text().strip(),'package mismatch')
     current=digest(DEST) if DEST.exists() else None
-    require(current in (None,OLD,digest(SRC)),'Existing Skill differs. Review before merging.')
+    require(current in (None,*OLD,digest(SRC)),'Existing Skill differs. Review before merging.')
     a,c=content(RULES),content(CFG)
     txt=a.decode('utf-8-sig')
     block=(SRC/'rules.md').read_text('utf-8').strip()
@@ -46,7 +47,7 @@ def plan():
     require(len(matches)==txt.count('<!-- FCC:')==txt.count('<!-- /FCC -->') and len(matches)<=1,'rules conflict')
     if matches:
         m=matches[0]
-        require(m.group().strip()==block or (current==OLD and m.group().strip()==(DEST/'rules.md').read_text('utf-8').strip()),'local rule differs')
+        require(m.group().strip()==block or (current in OLD and m.group().strip()==(DEST/'rules.md').read_text('utf-8').strip()),'local rule differs')
         a2=a.replace(m.group().encode(),block.encode(),1)
     else:a2=a+(b'\n\n' if a else b'')+block.encode()+b'\n'
     cfg=parse(c)
@@ -56,7 +57,7 @@ def plan():
         prior=section[NAME]
         require(current and prior.get('args')==params['args'] and prior.get('enabled',True),'custom MCP definition')
         path=prior['command']
-        require(Path(path) in (PY,HOME/'runtimes/fcc04/Scripts/python.exe'),'custom MCP path')
+        require(Path(path) in (PY,HOME/'runtimes/fcc041/Scripts/python.exe',HOME/'runtimes/fcc04/Scripts/python.exe'),'custom MCP path')
         if path==str(PY):c2=c
         else:
             line=('command = '+json.dumps(path)).encode()
@@ -87,7 +88,7 @@ def install():
     setup()
     test(SRC)
     stamp=datetime.datetime.now().strftime('%Y%m%d-%H%M%S')+'-'+uuid4().hex[:6]
-    bak=HOME/'backups'/('fcc041-'+stamp)
+    bak=HOME/'backups'/('fcc05-'+stamp)
     bak.mkdir(parents=True)
     for p in (RULES,CFG):
         if p.exists():shutil.copy2(p,bak/p.name)

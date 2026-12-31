@@ -2,9 +2,17 @@
 
 **A Windows Skill and local MCP server for Codex.** Batch repeatable actions, check results, and compare equivalent routes. [English guide](README.en.md)
 
-[下载 v0.4.1](https://github.com/Zeon369258/fast-computer-control/releases/download/v0.4.1/fast-computer-control-v0.4.1-windows.zip) · [安装说明](AGENTS.md) · [使用示例](fast-computer-control/SKILL.md) · [报告问题](https://github.com/Zeon369258/fast-computer-control/issues/new/choose)
+[下载 v0.5.0](https://github.com/Zeon369258/fast-computer-control/releases/download/v0.5.0/fast-computer-control-v0.5.0-windows.zip) · [安装说明](AGENTS.md) · [使用示例](fast-computer-control/SKILL.md) · [报告问题](https://github.com/Zeon369258/fast-computer-control/issues/new/choose)
 
 在 Windows 上让 Codex 连填六个字段，时间都花在哪里？这个项目把能预先确定的步骤放进一次本地调用，执行后再核对结果。碰到窗口变化、焦点不对或原值不符，先停下来检查。
+
+## V0.5 会在什么时候接手？
+
+你可以直接说“帮我在 WPS 新建一张临时表，写入两行数据，再核对格数”。安装器把优先顺序写入当前用户的规则。新任务先遵守指定工具和平台要求，能直接用已获授权的业务接口就先用。需要界面操作时优先尝试本地 MCP 的 auto。这个顺序由 Codex 根据任务判断，无法保证每次命中。旧对话可能仍在使用旧进程。
+
+核对调用记录时，查看 auto 的业务结果及 trace。仅查询 status 或 capabilities 不能证明执行成功。ms 是服务内耗时，不含模型思考、审批和工具启动。可选环境变量 FCC_LOG_DIR 指向本机私有目录，最多保留当前和上一份约 1 MiB 的路径与耗时日志。不要把日志目录放进仓库。
+
+标准 Win32 EDIT 新增控件定位、定向点击、拖选、按行滚动和选区快捷键。启动前需绑定进程、完整窗口标题和控件编号。仅 input 使用真实键鼠。焦点改变、原文不符、审批失败或写入结果不明时，停止并核对。详见 [适用边界](fast-computer-control/SKILL.md)。
 
 ## 从一次失败说起
 
@@ -26,7 +34,7 @@
 .\Install.ps1 -Check
 ~~~
 
-安装器使用当前用户的 CODEX_HOME，默认是用户目录下的 .codex。它在 runtimes/fcc041 创建独立 Python 环境，在 skills 下放置技能，向 AGENTS.md 和 config.toml 合并专属配置，并在 backups 中保存原文件。已有同名自定义版本时会停止。新开 Codex 会话检查工具发现情况。
+安装器使用当前用户的 CODEX_HOME，默认是用户目录下的 .codex。它在 runtimes/fcc05 创建独立 Python 环境，在 skills 下放置技能，向 AGENTS.md 和 config.toml 合并专属配置，并在 backups 中保存原文件。已有同名自定义版本时会停止。新开 Codex 会话检查工具发现情况。
 
 ## 第一次试用
 
@@ -40,7 +48,7 @@
 {"jobs":[{"kind":"status"}]}
 ~~~
 
-应返回 0.4.1。安装了 WPS 表格后，还可在新建的独立工作簿里验证四个样本单元格。默认不保存文件。
+应返回 0.5.0。安装了 WPS 表格后，还可在新建的独立工作簿里验证四个样本单元格。默认不保存文件。
 
 ~~~json
 {"jobs":[{"rows":[["Sample A",12],["Sample B",18]]}]}
@@ -71,6 +79,14 @@ FCC_TITLE_CONTAINS = "Example"
 ~~~
 
 比较会重复读取。两条路径返回的标题和 H1 一致时，才采用较快方式。后续调用复用当前会话的测量结果。对结果随时间变化的页面，请人工判断能否比较。无测速数据时使用默认路径。
+
+多个静态站点可在同一个 MCP 环境表里添加以下 TOML 行，域名、路径、标题片段均需自己核准。
+
+~~~toml
+FCC_SITES = '{"https://example.org":{"paths":["/"],"title":"Example Domain"}}'
+~~~
+
+用 `{"jobs":[{"kind":"web","url":"https://example.org/","links":true}]}` 核对标题、H1 和名单内的链接。浏览器只取批准的 HTML 文档，关闭页面脚本，拒绝重定向，不支持登录态和依赖脚本渲染的页面。普通标题读取仅在 HTTPS 超时或连接中断时允许自动改用浏览器读一次。点击、写入、页面校验失败均不自动重放。
 
 微信、库存、窗口枚举、设备状态和远程测试默认关闭。按需在同一环境配置中设置 FCC_ENABLE，例如仅启用微信搜索时填 "wechat"。可用名称为 wechat、inventory、inspect、office_online、remote_view、remote_scroll 和 remote_check。不要一次全开。详见 [Skill](fast-computer-control/SKILL.md)。
 

@@ -14,13 +14,15 @@ Download the [Windows ZIP](https://github.com/Zeon369258/fast-computer-control/r
 .\Install.ps1 -Check
 ~~~
 
-The installer creates an isolated environment in CODEX_HOME/runtimes/fcc041, adds a Skill and merges its MCP and instruction entries. It backs up the original files under CODEX_HOME/backups. It does not import accounts. Open a new session and call auto with this input.
+The installer creates an isolated environment in CODEX_HOME/runtimes/fcc05, adds a Skill and merges its MCP and instruction entries. It backs up the original files under CODEX_HOME/backups. It does not import accounts. Open a new session and call auto with this input.
 
 ~~~json
 {"jobs":[{"kind":"status"}]}
 ~~~
 
-Expect version 0.4.1. WPS ET can check sample rows in a new scratch workbook. Win32 EDIT operations require an explicit process and title binding. Chrome can verify local test forms or compare an approved public page with an HTTPS read. Weixin search, visible ERP inventory and ToDesk checks are opt-in. See the [configuration examples](README.md#可选配置与安全) and [Skill](fast-computer-control/SKILL.md).
+Expect version 0.5.0. The global rule asks Codex to try auto before built-in UI controls for supported tasks. This is a preference, not an interceptor. Inspect the actual business call and its trace. A status check alone does not count. Optional FCC_LOG_DIR stores local timing records. FCC_SITES maps approved HTTPS origins to paths and title checks for static HTML. Only a connection failure on a read can trigger a second route. Never replay uncertain actions. See the [examples](fast-computer-control/SKILL.md) for bound EDIT operations and limits.
+
+WPS ET can check sample rows in a new scratch workbook. Win32 EDIT operations require an explicit process and title binding. Chrome can verify local test forms or compare an approved public page with an HTTPS read. Weixin search, visible ERP inventory and ToDesk checks are opt-in. See the [configuration examples](README.md#可选配置与安全) and [Skill](fast-computer-control/SKILL.md).
 
 Hold Escape to stop at the next checkpoint. Completed actions cannot be undone automatically. Never run foreground tests while someone is using the same desktop. Review [SECURITY.md](SECURITY.md) before testing.
 
