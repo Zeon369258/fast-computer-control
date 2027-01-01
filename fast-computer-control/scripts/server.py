@@ -64,7 +64,7 @@ def perform(job):
         kind=inferred[0]
     if kind=='capabilities':
         from native import pid
-        return dict(version='0.6.0',enabled=sorted(set(os.getenv('FCC_ENABLE','').split(',')) & {'wechat','inventory','inspect','office_online','remote_view','remote_scroll','remote_check'}),
+        return dict(version='0.6.1',enabled=sorted(set(os.getenv('FCC_ENABLE','').split(',')) & {'wechat','inventory','inspect','office_online','remote_view','remote_scroll','remote_check'}),
                     chrome='existing_tab_host_required',windows_bound=pid>0,web_configured=bool(os.getenv('FCC_SITES') or os.getenv('FCC_PUBLIC_ORIGIN')),wps='requires WPS ET')
     if kind=='chrome':
         # Only the authorized browser host has a tab. Do not fake execution.
@@ -72,9 +72,9 @@ def perform(job):
         require(set(job)<={'kind','op'} and job.get('op','bind')=='bind','chrome binding only')
         driver=Path(__file__).with_name('chrome.mjs')
         require(driver.is_file(),'missing driver')
-        return dict(version='0.6.0',route='chrome_host',executed=False,
-                    module=driver.as_uri(),requires='existing Chrome tab + documented browser host',
-                    operations=['count','read','wait','assert','click','hover','scroll','fill','select','pick','upload'])
+        return dict(version='0.6.1',route='chrome_host',executed=False,
+                    module=driver.as_uri(),repeat='workflow / pickerWorkflow',requires='existing Chrome tab + documented browser host',
+                    operations=['count','read','wait','assert','click','hover','scroll','fill','select','pick','dismiss','upload','workflow'])
     if kind=='windows':
         from gestures import execute
         return execute(job)
@@ -98,7 +98,7 @@ def perform(job):
         if job.get('export') is True: result['file']=sheet.export()
         return result
     if kind=='status':
-        return dict(pid=os.getpid(),browser=bool(browser),wps=bool(sheet),version='0.6.0')
+        return dict(pid=os.getpid(),browser=bool(browser),wps=bool(sheet),version='0.6.1')
     if kind in ("wechat","inventory","remote_view","remote_scroll","remote_check","office_online","inspect"):
         require(kind in os.getenv("FCC_ENABLE","").split(","),"adapter disabled")
     if kind in ('web','site','inventory','wechat','remote_check','remote_view','remote_scroll'):
@@ -115,6 +115,27 @@ tools=[tool('auto','Preferred Windows and browser automation. For existing Chrom
 tool('open_local','Open the preconfigured local test page.',{},[]),
 tool('form','Fill empty local text fields, check and verify reset.',{'fields':O,'check_button':S,'expected':S},['fields','check_button','expected']),
 tool('edit_batch','Guarded Win32 EDIT copy/write/input. Steps require op, before and value.',{'actions':A,'control':{'type':'integer'},'target':S},['actions','target'])]
+# Only verified shapes, never payloads or credential material.
+patterns={}
+def prepare(job,kind):
+    if kind=='inferred' and 'rows' in job:kind='wps'
+    if kind=='wps':
+        rows=job['rows']
+        key=(kind,len(rows),len(rows[0]),bool(job.get('export')))
+        if key in patterns:
+            guard()
+            require(sheet and sheet.owned(),'scratch changed')
+        route='com-range' if sheet and sheet.shape==key[1:3] else 'com'
+    elif kind in ('web','site','inventory','inspect','office_online','desktop','windows','wechat'):
+        key=(kind,bool(job.get('click')),bool(job.get('links')),tuple(sorted(job)))
+        route={'web':'https','site':'https','inventory':'visible','inspect':'EnumWindows',
+               'office_online':'cli','desktop':'win32','windows':'win32','wechat':'uia'}[kind]
+        if key in patterns:guard()
+    else:return None,{}
+    n=patterns.get(key,0)
+    return key,dict(phase='learn' if not n else 'replan' if n==1 else 'reuse',
+                    sequence=n+1,preferred=route)
+
 def auto(jobs):
     require(isinstance(jobs,list) and 0<len(jobs)<=64,'batch size')
     require(len(jobs)==1 or not any(isinstance(j,dict) and j.get('kind')=='chrome' for j in jobs),'bind separately')
@@ -127,6 +148,8 @@ def auto(jobs):
         if kind not in tools[0]['inputSchema']['properties']['jobs']['items']['properties']['kind']['enum']:kind='inferred'
         trace=dict(kind=kind,route=kind,outcome='stop',fallback=None)
         try:
+            key,decision=prepare(job,kind)
+            trace.update(decision)
             if kind=='inspect' and set(job)=={'kind','app'}:
                 guard()
                 require('inspect' in os.getenv('FCC_ENABLE','').split(','),'adapter disabled')
@@ -147,6 +170,9 @@ def auto(jobs):
             if isinstance(result,dict):
                 trace.update(route=result.get('route',trace['route']),fallback=result.get('fallback'))
             trace['outcome']='ok' if not isinstance(result,dict) or result.get('executed',True) else 'not_executed'
+            if key and trace['outcome']=='ok':
+                if len(patterns)>=128 and key not in patterns:patterns.pop(next(iter(patterns)))
+                patterns[key]=decision['sequence']
             results.append(dict(result,trace=trace) if isinstance(result,dict) else result)
         except Exception as e:
             trace['error']=type(e).__name__
@@ -170,7 +196,7 @@ def dispatch(m):
     p=m.get('params',{})
     if method=='initialize':
         ver=p.get('protocolVersion')
-        return dict(protocolVersion=ver if ver in ('2024-11-05','2025-03-26','2025-06-18','2025-11-25') else '2025-11-25',capabilities={'tools':{}},serverInfo={'name':'fast-computer-control','version':'0.6.0'})
+        return dict(protocolVersion=ver if ver in ('2024-11-05','2025-03-26','2025-06-18','2025-11-25') else '2025-11-25',capabilities={'tools':{}},serverInfo={'name':'fast-computer-control','version':'0.6.1'})
     if method=='ping': return {}
     if method=='tools/list': return dict(tools=tools)
     if method!='tools/call': raise KeyError()

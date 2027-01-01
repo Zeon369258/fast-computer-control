@@ -24,3 +24,5 @@ const receipt = await fcc.run(tab, pin, [
 - pick 专门处理带复选框的跨域图片库。传入 {frame:{css,origin,path},css,src,after:{css,before,src,keepOpen:true},allowChanges:true}。css 指到 img，src 是经核对的唯一素材原始属性。after 指向父页面的图片，before 是其原属性，src 是期望的最终图地址。keepOpen 时还要看到图库勾选，其他情况等待图库关闭。不要把预览当作保存。禁止在未获授权时提交或新上传。
 - upload 用已获准的网页文件选择器。先读宿主的上传说明，核对本机文件、接收站点和上传授权，单独传入 {button,files,after,approved:true}，需要时另传 frame。文件名使用本机绝对路径，after 为本次新出现的成功标记。选择文件即可触发外发，不得把上传和发布当成同一次授权。失败时不重试。
 - 本模块借用 Codex Chrome 连接和宿主定位器，MCP 服务自身不持有会话。既不读取登录凭据，也不向公网提供控制接口。宿主不支持、站点拒绝非实体事件或结果不明时不得自行改发真实键鼠。
+
+重复动作优先使用 [workflow](WORKFLOW.md)。跨应用不通过页面脚本取凭据，步骤间继续检验目标。

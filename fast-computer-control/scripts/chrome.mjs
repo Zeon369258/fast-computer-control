@@ -2,7 +2,7 @@
 // Fast Computer Control | Copyright (C) 2026 Zeon369258
 // https://github.com/Zeon369258/fast-computer-control | See NOTICE (GPL 7b)
 // Loaded in the browser host, never by the website. No listener or stored login.
-export const version = '0.6.0';
+export const version = '0.6.1';
 const requireOK = (ok, why) => { if (!ok) throw Error('FCC: '+why); };
 const pins = new WeakSet();
 const busy = new Set();
@@ -77,7 +77,12 @@ function inPage(plan) {
     while(true) {
       safe();
       if(state(s))return;
-      await new Promise(resolve=>setTimeout(resolve,20));
+      await new Promise(resolve=>{
+        const done=()=>{observer.disconnect();clearTimeout(timer);resolve()};
+        const observer=new MutationObserver(done);
+        const timer=setTimeout(done,40);
+        observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,characterData:true});
+      });
     }
   }
   return (async()=>{
@@ -109,6 +114,16 @@ function inPage(plan) {
               e.dispatchEvent(new Event('input',{bubbles:true}));
               e.dispatchEvent(new Event('change',{bubbles:true}));
               check(e.isConnected && e.value===s.value,'value not retained');
+            } else if(s.op==='dismiss'){
+              const r=e.getBoundingClientRect(),x=Math.floor(r.x+r.width/2),y=Math.floor(r.y+r.height/2);
+              const interactive='a,button,input,textarea,select,label,[role=button],[role=link],[contenteditable],[onclick],[tabindex]';
+              check(e.matches('div,span,h1,h2,h3,h4,p')&&!e.closest(interactive)&&!e.querySelector(interactive)&&
+                e.contains(document.elementFromPoint(x,y))&&!state(s.post),'neutral anchor');
+              changed=true;
+              for(const type of ['mousedown','mouseup','click']){
+                if(!e.isConnected||state(s.post))break;
+                e.dispatchEvent(new MouseEvent(type,{view:window,clientX:x,clientY:y,bubbles:true,cancelable:true,buttons:type==='mousedown'?1:0}));
+              }
             } else if(s.op==='hover'){
               changed=true;
               for(const type of ['mouseover','mouseenter','mousemove'])e.dispatchEvent(new MouseEvent(type,{bubbles:type!=='mouseenter',view:window}));
@@ -146,11 +161,12 @@ function validate(steps,allowChanges){
   }
   for(const s of steps){
     target(s);
-    requireOK(['read','count','assert','wait','click','fill','select','hover','scroll'].includes(s.op),'unknown operation');
+    requireOK(['read','count','assert','wait','click','fill','select','hover','scroll','dismiss'].includes(s.op),'unknown operation');
     if(s.pre)target(s.pre);
     if(s.post)target(s.post);
     if(!['read','count','assert','wait'].includes(s.op))requireOK(allowChanges===true,'explicit action scope required');
-    if(['click','hover','scroll'].includes(s.op))requireOK(s.post,'expected result required');
+    if(['click','hover','scroll','dismiss'].includes(s.op))requireOK(s.post,'expected result required');
+    if(s.op==='dismiss')requireOK(s.text?.trim()&&s.post.count===0&&s.post.css.endsWith('iframe')&&s.pre?.css===s.post.css&&s.pre.count===1,'dismiss target');
     if(s.op==='scroll')requireOK(s.post.inView===true,'check scroll destination');
     if(['fill','select'].includes(s.op))requireOK(string(s.before)&&string(s.value),'before/value required');
   }
@@ -201,9 +217,9 @@ async function hostAction(tab,pin,fn) {
   const start=performance.now();
   try {
     requireOK(await tab.url()===pin.href,'page changed');
-    await fn();
+    const details=await fn();
     requireOK(await tab.url()===pin.href,'navigation');
-    return {version,ok:true,route:'existing-chrome-locator',ms:Math.round((performance.now()-start)*100)/100};
+    return {version,ok:true,route:'existing-chrome-locator',...details,ms:Math.round((performance.now()-start)*100)/100};
   } catch(e) {
     stopped.add(pin);
     throw Error((e.message?.startsWith('FCC:')?e.message:'FCC: host action unverified')+'; inspect state, do not replay');
@@ -212,11 +228,12 @@ async function hostAction(tab,pin,fn) {
 
 // Match an exact visible image from an already authorized picker, including
 // when several other thumbnails have the same label. Verify in the parent.
-export async function pick(tab,pin,{frame,css,src,after,allowChanges=false}) {
+export async function pick(tab,pin,{frame,css,src,after,allowChanges=false,position=false}) {
   requireOK(allowChanges===true && typeof css==='string' && css.length<=512 && /(?:^|[ >])img$/.test(css) && !/[,\\]|>>/.test(css) &&
     typeof src==='string' && /^https:\/\//.test(src) && !/["\\\r\n]/.test(src) &&
     typeof after?.css==='string' && after.css.length<=512 && typeof after.src==='string','picker scope');
   return hostAction(tab,pin,async()=>{
+    const t=performance.now();
     const parent=tab.playwright.locator(after.css);
     requireOK(await parent.getAttribute('src')===after.before,'prior image changed');
     const root=await frameTarget(tab,frame);
@@ -226,12 +243,19 @@ export async function pick(tab,pin,{frame,css,src,after,allowChanges=false}) {
       !!e.getClientRects().length&&!!e.closest('label')?.querySelector('input[type=checkbox]:not(:disabled)')&&
       !e.closest('a,button,[role=button]'));
     requireOK(valid,'unavailable image');
-    await image.click({timeoutMs:3000});
+    const a=performance.now();
+    const xy=position===true ? await imagePoint(tab,pin,frame,image) : null;
+    const aimed=performance.now();
+    if(xy)await tab.click(xy);
+    else await image.click({timeoutMs:8000});
+    const b=performance.now();
     if(after.keepOpen===true){
       await root.locator('label:has(img[src="'+src+'"]) input[type=checkbox]:checked').waitFor({state:'attached',timeoutMs:3000});
     } else await tab.playwright.locator(frame.css).waitFor({state:'hidden',timeoutMs:3500});
+    const c=performance.now();
     const actual=await parent.evaluate(e=>e.complete && e.naturalWidth>0 ? e.src : null);
     requireOK(actual && actual===new URL(after.src,pin.href).href,'unexpected selection');
+    return {stages:{target:a-t,position:aimed-a,method:xy?"point":"locator",click:b-aimed,checked:c-b,parent:performance.now()-c}};
   });
 }
 
@@ -285,4 +309,120 @@ export async function upload(tab,pin,{button,files,after,approved=false,frame}) 
     await chooser.setFiles(names);
     await done.waitFor({state:'visible',timeoutMs:15000});
   });
+}
+
+// A visible non-interactive anchor closes the already verified picker.
+// Recompute after every layout shift. Never click through an overlay.
+export async function dismiss(tab,pin,{anchor,frame,allowChanges=false}){
+  requireOK(allowChanges===true && anchor?.text?.trim() && typeof anchor.css==='string','dismiss scope');
+  return hostAction(tab,pin,async()=>{
+    await frameTarget(tab,frame);
+    const el=tab.playwright.locator(anchor.css).filter({hasText:anchor.text.split('\n')[0]});
+    const xy=await el.evaluate((e,text)=>{
+      const interactive='a,button,input,textarea,select,label,[role=button],[role=link],[contenteditable],[onclick],[tabindex]';
+      const r=e.getBoundingClientRect(),x=Math.floor(r.x+r.width/2),y=Math.floor(r.y+r.height/2);
+      if(!e.matches('div,span,h1,h2,h3,h4,p')||e.innerText.trim()!==text||
+         e.closest(interactive)||e.querySelector(interactive)||!e.contains(document.elementFromPoint(x,y))||
+         /保存|提交|付款|删除|授权|发布|确认|购买|save|submit|delete|buy|pay|confirm/i.test(text))return null;
+      return [x,y];
+    },anchor.text);
+    requireOK(xy && await tab.url()===pin.href,'anchor moved');
+    await tab.click(xy);
+    await tab.playwright.locator(frame.css).waitFor({state:'hidden',timeoutMs:4500});
+  });
+}
+
+export {workflow} from './workflow.mjs';
+// Position an offscreen thumbnail with one browser wheel event. Both the
+// frame and the thumbnail must pass hit testing before any click.
+async function imagePoint(tab,pin,frame,image) {
+  const outer=tab.playwright.locator(frame.css);
+  const rect=async()=>outer.evaluate(e=>{
+    const r=e.getBoundingClientRect();
+    if(r.width!==e.clientWidth||r.height!==e.clientHeight||r.top<0||r.left<0||
+        r.right>innerWidth||r.bottom>innerHeight)return null;
+    return [r.left,r.top,r.width,r.height];
+  });
+  const box=await rect();
+  if(!box)return null;
+  const geometry=()=>image.evaluate(e=>{
+    const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+    if(!e.complete||!e.naturalWidth||!e.closest('label')?.querySelector('input[type=checkbox]:not(:disabled):not(:checked)')||
+       e.closest('a,button,[role=button]'))return null;
+    if(e.contains(document.elementFromPoint(x,y)))return [x,y,0,innerWidth,innerHeight];
+    for(let p=e.parentElement;p;p=p.parentElement){
+      if(!/^(auto|scroll)$/.test(getComputedStyle(p).overflowY)||p.scrollHeight<=p.clientHeight)continue;
+      const b=p.getBoundingClientRect(),cy=b.y+p.clientHeight/2;
+      if((y<b.top||y>b.bottom)&&p.contains(document.elementFromPoint(x,cy)))
+        return [x,cy,Math.round(y-cy),innerWidth,innerHeight];
+      break;
+    }
+    return null;
+  });
+  let g=await geometry();
+  const target=async v=>{
+    if(!v||v[3]!==box[2]||v[4]!==box[3])return null;
+    const xy=[Math.floor(box[0]+v[0]),Math.floor(box[1]+v[1])];
+    return await outer.evaluate((e,[x,y,l,t])=>{
+      const r=e.getBoundingClientRect();
+      return r.left===l&&r.top===t&&document.elementFromPoint(x,y)===e;
+    },[...xy,box[0],box[1]])?xy:null;
+  };
+  let xy=await target(g);
+  if(!xy)return null;
+  if(g[2]){
+    const cdp=await tab.capabilities.get('cdp');
+    requireOK(await tab.url()===pin.href,'navigation');
+    await cdp.send('Input.dispatchMouseEvent',{type:'mouseWheel',x:xy[0],y:xy[1],deltaX:0,deltaY:g[2]});
+    let previous=null;
+    const deadline=performance.now()+3500;
+    for(;;){
+      g=await geometry();
+      if(g&&g[2]===0&&previous&&previous[0]===g[0]&&previous[1]===g[1])break;
+      previous=g;
+      requireOK(performance.now()<deadline,'scroll not settled');
+      await new Promise(resolve=>setTimeout(resolve,50));
+    }
+    xy=await target(g);
+  }
+  await frameTarget(tab,frame);
+  if(!xy||await tab.url()!==pin.href)return null;
+  const last=await geometry();
+  return last&&last[2]===0&&last[0]===g[0]&&last[1]===g[1]?xy:null;
+}
+
+// One workflow per authorized document and picker layout. Never cache item data.
+import {workflow as createWorkflow} from './workflow.mjs';
+export function pickerWorkflow(tab,pin,{guard,frame,anchor,open,group,position=false,budget=10000}){
+  requireOK(pins.has(pin)&&pin.tabId===String(tab.id)&&typeof guard==='function'&&
+    typeof group==='string'&&group.length<=512&&typeof open==='function','picker workflow');
+  const unchanged=async x=>{
+    const urls=await tab.playwright.locator(group).evaluateAll(es=>es.map(e=>e.complete&&e.naturalWidth>0?e.src:null));
+    return urls.length===x.expected.length&&urls.every((s,i)=>s&&s===x.expected[i]);
+  };
+  const sameFrame=async()=>tab.playwright.locator(frame.css).isVisible();
+  const choose=fast=>x=>pick(tab,pin,{...x.selection,frame,position:fast,allowChanges:true});
+  return createWorkflow({scope:pin,budget,guard:async(x,permit)=>!stopped.has(pin)&&
+    await tab.url()===pin.href&&await guard(x,permit)===true,steps:[
+    {name:'open',routes:{cdp:async x=>{
+      requireOK(x.selection?.allowChanges===true&&x.selection.after.keepOpen===true&&
+        x.expected.length>0&&await unchanged({expected:x.before})&&!await sameFrame(),'prior state');
+      return run(tab,pin,open(x),{allowChanges:true});
+    }},verify:async r=>r.ok&&await sameFrame()},
+    {name:'load',routes:{playwright:async x=>{
+      await frameTarget(tab,frame);
+      const {src,css}=x.selection;
+      requireOK(typeof src==='string'&&!/["\\\r\n]/.test(src)&&typeof css==='string','asset');
+      await tab.playwright.frameLocator(frame.css).locator(css+'[src="'+src+'"]').waitFor({state:'attached',timeoutMs:7000});
+      return true;
+    }},verify:v=>v===true},
+    {name:'pick',routes:position?{cdp:choose(true),playwright:choose(false)}:{playwright:choose(false)},
+      verify:r=>r.ok===true},
+    {name:'dismiss',routes:{cdp:async()=>{
+      await frameTarget(tab,frame);
+      return run(tab,pin,[{op:'dismiss',css:anchor.css,text:anchor.text,pre:{css:frame.css,count:1},post:{css:frame.css,count:0}}],{allowChanges:true});
+    }},
+      verify:async r=>r.ok&&!await sameFrame()},
+    {name:'verify',routes:{playwright:unchanged},verify:r=>r===true}
+  ]});
 }
