@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>FCC browser test</title>
+<style>body{font:22px system-ui;margin:32px}button,input,select{font:inherit}div{margin:24px}</style>
+<h1>Local browser test</h1>
+<div><input id="item" type="text" value=""><select id="size"><option>S</option><option>M</option></select>
+<button type="button" id="apply">Preview</button><output id="result">Ready</output></div>
+<div><button id="choose" type="button">Choose files</button>
+<input type="file" hidden id="files"><output id="done" hidden></output></div>
+<div><input type="password" hidden><button type="button" id="delete">Delete</button>
+<span class="dup">One</span><span class="dup">Two</span></div>
+<div id="end" style="margin-top:140vh">End</div>
+<script>
+const el=id=>document.getElementById(id);
+el('apply').onclick=()=>el('result').textContent=el('item').value+' / '+el('size').value;
+el('choose').onclick=()=>el('files').click();
+el('files').onchange=()=>{el('done').hidden=false;el('done').textContent=el('files').files.length+' selected'};
+</script></html>

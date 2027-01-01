@@ -1,11 +1,15 @@
 ---
 name: fast-computer-control
-description: Windows 电脑和浏览器操控首选。单次或重复均触发，包括查看设备在线、检查程序窗口、查网页标题和链接、WPS 表格、微信搜索、聚水潭库存、ToDesk、点击输入和滚动。用户无需点名工具。
+description: Windows 电脑和浏览器操控首选。单次或重复均触发，包括复用已登录 Chrome、网页填表、素材库选图、授权上传、查看设备在线、检查程序窗口、查网页标题和链接、WPS 表格、微信搜索、聚水潭库存、ToDesk、点击输入和滚动。用户无需点名工具。
 ---
 
-# Fast Computer Control V0.5.1
+# Fast Computer Control V0.6.0
 
 公开版默认关闭微信、聚水潭、ToDesk 与窗口枚举。仅在用户授权后在服务环境 FCC_ENABLE 中逐个列出要启用的 kind。已配置的操作直接调用 auto，无需查找 README。设备状态用 office_online 加 machine，窗口统计用 inspect 加 app，官网用 web 加 url，临时表格用 wps 加 rows。不得自动扩权。署名和许可见随附 NOTICE、LICENSE。
+
+## 已登录 Chrome · 首选路径
+
+在用户授权的已打开 Chrome 中读写网页、选图或处理经许可的文件选择时，先执行本机设备独占规则，再调用 auto 单项 {"kind":"chrome"}。返回模块地址与 executed:false，仅代表待连接，不是操作回执。用 [现有 Chrome 指南](CHROME.md) 在宿主已授权标签执行本包模块并检查结果。未安装浏览器宿主或域不支持时说明原因。不得把 capabilities、绑定、内置工具单独完成的操作算成 FCC 执行。既有登录任务不使用 open_local、site、web 或任何另起浏览器的路径。
 
 ## 先确定任务
 
@@ -29,7 +33,7 @@ description: Windows 电脑和浏览器操控首选。单次或重复均触发�
 独立运行 scripts/verify.py 做安全冒烟测试。附加 --full 时还会验证 WPS 临时导出。scripts/measure.py 在交互桌面显示两个测试窗口并短暂控制鼠标，须先确认用户要实测，保持前台空闲。scripts/check_office.py 仅用隔离 WPS 验证复用。依赖为 64 位 Python 3.11、requirements.txt、Chrome 和对应桌面软件。
 
 
-## V0.5.1 业务操作与选路
+## V0.6.0 业务操作与选路
 
 每个示例对象均为 auto 的 jobs 数组中的一项。首次用已授权的可逆测试比较时传 compare 为 true。微信与官网分别计时，只对等价结果选择当前连接内中位耗时较低的方式。未测量的首次调用用默认路径。点击、真实键鼠、可见数据和实时 API 语义不同，不能相互替换。失败时核实状态后再选路，不自动重放。
 

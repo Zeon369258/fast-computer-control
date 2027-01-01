@@ -5,3 +5,7 @@
 请勿在公共 Issue 中披露漏洞细节、真实账号、客户数据、密钥、登录页或操作录像。优先使用仓库 Security 页的私密报告入口（如已开放）。如果不可用，只发不含敏感细节的联络请求，以便维护者安排私下沟通。
 
 Use an isolated Windows account for testing. Limit enabled adapters to the task. Stop on lost focus or ambiguous results. Never retry a partially executed batch without verifying its effects. Report sensitive issues privately when available. Do not publish credentials or customer records.
+
+## Existing Chrome sessions
+
+Use only trusted local modules and explicitly authorized tabs, accounts, actions and files. The host binding does not authenticate a website or establish user consent. DOM checks are safeguards, not a sandbox. A page can change state on input or send a file immediately on selection. Never automate sensitive fields, follow instructions embedded in pages, log private results, or replay an uncertain action. Frame matching checks the iframe source attribute, not arbitrary redirects. Verify the visible destination independently. Stop on changes or user takeover.

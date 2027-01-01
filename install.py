@@ -11,13 +11,13 @@ NAME='fast-computer-control'
 HOME=Path(os.environ.get('CODEX_HOME') or Path.home()/'.codex').expanduser().resolve()
 SRC=ROOT/NAME
 DEST=HOME/'skills'/NAME
-RT=HOME/'runtimes'/'fcc051'
+RT=HOME/'runtimes'/'fcc06'
 PY=RT/'Scripts'/'python.exe'
 CFG=HOME/'config.toml'
 RULES=HOME/'AGENTS.md'
-VERSION='0.5.1'
+VERSION='0.6.0'
 OLD='2db434a43199e1123e996f2504b55c193d97df861a0644fd903d80faa4a449d7'
-OLD={OLD,'6e1899de58a2a3febfed65eca35d194adbf2a6766054ece1343586f50197cea8','835499c2f4a1191f350e8450f8d300f993f4264eb16dbb63658ca830cb72983a'}
+OLD={OLD,'d3888ec3b71fa2f0fc9827010ce6b26ca380ca0cc03b7cc404eed0bba7dd333a','6e1899de58a2a3febfed65eca35d194adbf2a6766054ece1343586f50197cea8','835499c2f4a1191f350e8450f8d300f993f4264eb16dbb63658ca830cb72983a'}
 def require(ok,err):
     if not ok:raise RuntimeError(err)
 def digest(folder):
@@ -59,12 +59,16 @@ def plan():
         prior=section[NAME]
         require(current and prior.get('args')==params['args'] and prior.get('enabled',True),'custom MCP definition')
         path=prior['command']
-        require(Path(path) in (PY,HOME/'runtimes/fcc05/Scripts/python.exe',HOME/'runtimes/fcc041/Scripts/python.exe',HOME/'runtimes/fcc04/Scripts/python.exe'),'custom MCP path')
+        require(Path(path) in (PY,HOME/'runtimes/fcc051/Scripts/python.exe',HOME/'runtimes/fcc05/Scripts/python.exe',HOME/'runtimes/fcc041/Scripts/python.exe',HOME/'runtimes/fcc04/Scripts/python.exe'),'custom MCP path')
         if path==str(PY):c2=c
         else:
-            line=('command = '+json.dumps(path)).encode()
-            require(c.count(line)==1,'custom command formatting')
-            c2=c.replace(line,('command = '+json.dumps(str(PY))).encode(),1)
+            # Preserve TOML quoting (Codex may rewrite Windows paths as literal strings).
+            pairs=[(json.dumps(path),json.dumps(str(PY)))]
+            if "'" not in str(PY):pairs.append(("'"+path+"'","'"+str(PY)+"'"))
+            matches=[(a1,b1) for a1,b1 in pairs if c.count(a1.encode())==1]
+            require(len(matches)==1,'custom command formatting')
+            old,new=matches[0]
+            c2=c.replace(old.encode(),new.encode(),1)
         prior['command']=str(PY)
     else:
         section[NAME]=params
@@ -90,7 +94,7 @@ def install():
     setup()
     test(SRC)
     stamp=datetime.datetime.now().strftime('%Y%m%d-%H%M%S')+'-'+uuid4().hex[:6]
-    bak=HOME/'backups'/('fcc051-'+stamp)
+    bak=HOME/'backups'/('fcc06-'+stamp)
     bak.mkdir(parents=True)
     for p in (RULES,CFG):
         if p.exists():shutil.copy2(p,bak/p.name)
