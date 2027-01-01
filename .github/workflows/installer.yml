@@ -27,28 +27,33 @@ jobs:
           python-version: '3.11'
       - name: Build and test in an isolated directory
         run: python installer/build.py $env:TAG
+      - name: Check bootstrap, repair and MCP in isolation
+        run: python installer/check.py
       - name: Publish and verify release assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $release = gh release view $env:TAG --json assets,isDraft | ConvertFrom-Json
           if ($LASTEXITCODE -or $release.isDraft) { throw 'Expected a published release' }
-          $name = 'FCC-Setup.exe'
-          if ($name -in $release.assets.name -and "$name.sha256" -notin $release.assets.name) {
-            gh release download $env:TAG -p $name -D previous
-            if ($LASTEXITCODE) { throw 'Cannot check existing asset' }
-            $existing = (Get-FileHash "previous/$name").Hash.ToLowerInvariant()
-            if ($existing -ne ($release.assets | Where-Object name -eq $name).digest.Replace('sha256:', '')) { throw 'Existing digest mismatch' }
-            "$existing  $name" | Set-Content "dist/$name.sha256" -Encoding ascii
-          }
-          foreach ($asset in @($name, "$name.sha256")) {
-            if ($asset -notin $release.assets.name) {
-              gh release upload $env:TAG "dist/$asset"
-              if ($LASTEXITCODE) { throw "Upload failed for $asset" }
+          Copy-Item dist/FCC-Setup.exe dist/FCC-Install.exe
+          (Get-Content dist/FCC-Setup.exe.sha256).Replace('FCC-Setup.exe','FCC-Install.exe') | Set-Content dist/FCC-Install.exe.sha256 -Encoding ascii
+          foreach ($name in @('FCC-Install.exe','FCC-Setup.exe')) {
+            if ($name -in $release.assets.name -and "$name.sha256" -notin $release.assets.name) {
+              gh release download $env:TAG -p $name -D previous
+              if ($LASTEXITCODE) { throw 'Cannot check existing asset' }
+              $existing = (Get-FileHash "previous/$name").Hash.ToLowerInvariant()
+              if ($existing -ne ($release.assets | Where-Object name -eq $name).digest.Replace('sha256:', '')) { throw 'Existing digest mismatch' }
+              "$existing  $name" | Set-Content "dist/$name.sha256" -Encoding ascii
             }
+            foreach ($asset in @($name, "$name.sha256")) {
+              if ($asset -notin $release.assets.name) {
+                gh release upload $env:TAG "dist/$asset"
+                if ($LASTEXITCODE) { throw "Upload failed for $asset" }
+              }
+            }
+            gh release download $env:TAG -p "$name*" -D verify
+            if ($LASTEXITCODE) { throw 'Download failed' }
+            $hash = (Get-FileHash "verify/$name").Hash
+            if ($hash -ne (Get-Content "verify/$name.sha256").Split(' ')[0]) { throw 'Digest mismatch' }
+            if ($name -notin $release.assets.name -and $hash -ne (Get-FileHash "dist/$name").Hash) { throw 'Upload mismatch' }
           }
-          gh release download $env:TAG -p "$name*" -D verify
-          if ($LASTEXITCODE) { throw 'Download failed' }
-          $hash = (Get-FileHash "verify/$name").Hash
-          if ($hash -ne (Get-Content "verify/$name.sha256").Split(' ')[0]) { throw 'Digest mismatch' }
-          if ($name -notin $release.assets.name -and $hash -ne (Get-FileHash "dist/$name").Hash) { throw 'Upload mismatch' }

@@ -1,8 +1,8 @@
 # Fast Computer Control
 
-**[Windows x64 lightweight installer](https://github.com/Zeon369258/fast-computer-control/releases/latest/download/FCC-Setup.exe)** · [SHA-256](https://github.com/Zeon369258/fast-computer-control/releases/latest/download/FCC-Setup.exe.sha256)
+**[Windows x64 lightweight installer](https://github.com/Zeon369258/fast-computer-control/releases/latest/download/FCC-Install.exe)** · [SHA-256](https://github.com/Zeon369258/fast-computer-control/releases/latest/download/FCC-Install.exe.sha256)
 
-Requires an initialized Codex home, 64-bit Python 3.11–3.13 on PATH and internet for dependencies. Verify the unsigned download, run FCC-Setup.exe and confirm the target with Y. The installer checks the result.
+Windows x64. Run FCC-Install.exe and confirm your client choices. Python is optional. The unsigned installer needs internet access to fetch missing components. Verify the checksum. [Client setup](installer/README.md).
 
 A Windows Skill and a local stdio MCP server for Codex. Group predictable steps into a single call and verify what the target application actually received. [中文文档](README.md) · [Release history and benchmarks (中文)](CHANGELOG.md)
 

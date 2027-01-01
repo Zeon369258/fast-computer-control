@@ -90,7 +90,14 @@ def verify():
     print('VERIFIED',VERSION,current,flush=True)
 def install():
     a,c,a2,c2,current=plan()
-    if current==digest(SRC) and a==a2 and c==c2 and PY.exists():return verify()
+    if current==digest(SRC) and a==a2 and c==c2 and PY.exists():
+        probe = ("from importlib.metadata import version;import sys;"
+                 "sys.exit(int(any(version(k)!=v for k,v in "
+                 " (line.split('==') for line in sys.argv[1:]))))")
+        pins=(SRC/'requirements.txt').read_text('utf8').splitlines()
+        if subprocess.run([str(PY),'-I','-c',probe,*pins],stderr=subprocess.DEVNULL).returncode:
+            setup()
+        return verify()
     setup()
     test(SRC)
     stamp=datetime.datetime.now().strftime('%Y%m%d-%H%M%S')+'-'+uuid4().hex[:6]

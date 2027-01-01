@@ -19,16 +19,17 @@ with tempfile.TemporaryDirectory() as temp:
     with zipfile.ZipFile(archive,"w",zipfile.ZIP_DEFLATED,compresslevel=9) as z:
         for name in files + ["install.py","skill.sha256","LICENSE","NOTICE"]:
             z.write(name)
+        z.write("installer/clients.py","clients.py")
     ver = Path(temp)/"version.cs"
     ver.write_text('[assembly:System.Reflection.AssemblyVersion("'+tag[1:]+'.0")]')
     subprocess.run([str(csc),"/nologo","/optimize+","/platform:x64","/codepage:65001",
-        "/r:System.IO.Compression.dll","/r:System.IO.Compression.FileSystem.dll",
+        "/r:System.Windows.Forms.dll","/r:System.Drawing.dll","/r:System.IO.Compression.dll","/r:System.IO.Compression.FileSystem.dll",
         "/resource:"+str(archive)+",fcc.zip","/out:"+str(exe),"installer\\Setup.cs",str(ver)],check=True)
     home = Path(temp)/"isolated"
     home.mkdir()
     env = dict(os.environ,CODEX_HOME=str(home))
     subprocess.run([exe,"--plan"],env=env,check=True)
-    subprocess.run([exe],env=env,input=b"n\n\n",check=True)
+
     if list(home.iterdir()): raise RuntimeError("Preview changed user configuration")
 digest = hashlib.sha256(exe.read_bytes()).hexdigest()
 print(exe.stat().st_size, digest)

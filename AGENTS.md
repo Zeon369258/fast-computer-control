@@ -27,3 +27,5 @@
 
 - 每个公开版本都必须在 GitHub Release 附上 FCC-Setup.exe、FCC-Setup.exe.sha256 和原 Windows ZIP。保留首页 latest/download 固定入口。发布前运行 python installer/build.py vX.Y.Z，核对实际版本，隔离验收首次安装、取消、重复安装和 --check。EXE 是未签名的 Windows x64 轻量安装器，依赖 Python 与联网安装，沿用 GPL 和署名要求。
 - 发布后核对 installer.yml 执行结果和匿名回下载的摘要，确认 Release 正文有对应版本下载地址。若发布方式未触发 Actions 或资源缺失，用相同标签的已测试产物补传并回验。不得覆盖或移除已有资产。缺少安装程序或核验未通过不得称发布完成。
+
+- 新版主入口为 FCC-Install.exe，保留 FCC-Setup.exe 兼容链接。发布前运行 python installer/check.py 隔离验证缺 Python 的首次安装、依赖修复、MCP 调用、Claude 模拟配置及 Codex 安装。不得用模拟配置代替客户端实测。
