@@ -1,5 +1,9 @@
 # Fast Computer Control
 
+**[下载最新版 Windows 轻量安装程序](https://github.com/Zeon369258/fast-computer-control/releases/latest/download/FCC-Setup.exe)** · [SHA-256](https://github.com/Zeon369258/fast-computer-control/releases/latest/download/FCC-Setup.exe.sha256) · [全部版本](https://github.com/Zeon369258/fast-computer-control/releases)
+
+Windows x64，需已初始化 Codex、Python 3.11–3.13 x64 和联网环境。双击 FCC-Setup.exe，核对安装目录，输入 Y 并回车。安装器会下载依赖并自动复验。程序未签名，请核对来源和校验值。
+
 **A Windows Skill and local MCP server for Codex.** Batch repeatable actions, check results, and compare equivalent routes. [English guide](README.en.md) · [历次更新与速度对比](CHANGELOG.md)
 
 [下载 v0.6.3](https://github.com/Zeon369258/fast-computer-control/releases/download/v0.6.3/fast-computer-control-v0.6.3-windows.zip) · [安装说明](AGENTS.md) · [使用示例](fast-computer-control/SKILL.md) · [报告问题](https://github.com/Zeon369258/fast-computer-control/issues/new/choose)

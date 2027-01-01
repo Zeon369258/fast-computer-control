@@ -1,5 +1,9 @@
 # Fast Computer Control
 
+**[Windows x64 lightweight installer](https://github.com/Zeon369258/fast-computer-control/releases/latest/download/FCC-Setup.exe)** · [SHA-256](https://github.com/Zeon369258/fast-computer-control/releases/latest/download/FCC-Setup.exe.sha256)
+
+Requires an initialized Codex home, 64-bit Python 3.11–3.13 on PATH and internet for dependencies. Verify the unsigned download, run FCC-Setup.exe and confirm the target with Y. The installer checks the result.
+
 A Windows Skill and a local stdio MCP server for Codex. Group predictable steps into a single call and verify what the target application actually received. [中文文档](README.md) · [Release history and benchmarks (中文)](CHANGELOG.md)
 
 A remote test once showed a successful click and an empty input box. The fix was to send scan codes and verify the resulting cells in a separate WPS workbook. That distinction matters for benchmarks too. Reading HTML and clicking a link answer different questions.
