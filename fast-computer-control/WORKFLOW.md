@@ -1,6 +1,6 @@
 # 从一次操作到重复任务
 
-同一任务在同一授权范围内使用一个 workflow 对象。按动作、目标应用、页面布局、账号与结果校验方式分组，输入值作为参数。范围变了重新绑定。首次执行记录分段耗时，第二项开始前暂停派发，检查环境、可用路线和上次结果。每个新项目最多执行一条写入路径。多个等价且已批准的实现各取得样本后，按最近五个成功样本的中位数逐步选路。异常变慢会进入重新评估。没有为速度重放已执行写入。统计只保留在本次对象内。
+同一任务在同一授权范围内使用一个 workflow 对象。按动作、目标应用、页面布局、账号与结果校验方式分组，输入值作为参数。范围变了重新绑定。首次执行记录分段耗时，第二项开始前暂停派发，检查环境、可用路线和上次结果。每个新项目最多执行一条写入路径。多个等价且已批准的实现各取得样本后，按最近五个成功样本的中位数逐步选路。异常变慢会进入重新评估。没有为速度重放已执行写入。多路线的已核验时间可跨会话复用，受下方记忆范围限制。
 
 ## 构建工作流
 
@@ -35,3 +35,24 @@ checkCurrentContext 必须由宿主实现，检查设备独占、接管状态、
 ## 图片库
 
 用 pickerWorkflow(tab,pin,{guard,frame,anchor,open,group}) 构建一次。frame 与 selection 参数见 [Chrome 指南](CHROME.md)。anchor 指向已确认的非交互空白标题，需唯一 css 和完整 text。open 返回悬停及打开步骤。group 是所有主图的选择器。next({before,expected,selection},{scope:pin,approved:true,id}) 需要原始与期望的完整图片地址数组、唯一任务编号和 keepOpen=true。核对勾选、父页图片、关闭及全部图片顺序。禁止用这个流程代替最终提交。
+
+## 0.6.2 · 自动发现、比较和复用
+
+给 workflow 传入本地可信的 adapters，步骤声明 operation、verify。FCC 只从传入的适配器中找同名方法。每次重新检查 supports、guard、任务编号和审批范围。只有相同业务语义、相同验收标准的实现才可用于同一个 operation。不要让网页提供方法或路线名称。下例的两个适配器要由已授权的业务代码提供。
+
+~~~js
+const flow = fcc.workflow({
+  scope, guard: checkCurrentContext,
+  profile: 'catalog-staging-v3-readonly',
+  adapters: {api: catalogAdapter, playwright: visibleCatalog},
+  steps: [{name:'inventory', operation:'readCount',
+    verify:(value,item)=>value.id===item.id && value.count===item.expected}]
+});
+const report = await flow.next(item,{id:workId,scope,approved:true});
+~~~
+
+首次遇到未测路线，一项只走一条。下一项有新授权时再测其他等价实现。所有路线都有有效样本后，在当前可用集合中选择近期用时中位数最小的路线。没有新任务时不额外执行。若验收失败，停止本项并隔离对应路线。不探测端口、不调用隐藏接口、不将权限交给缓存。识别不出软件或弹窗时停下交给操作者。
+
+工作流优先用 profile 区分版本、布局及账号范围，不传时自动按步骤和实现生成特征。profile:false 可关闭通用工作流的磁盘记忆。图库单独按站点、页面路径、框架、选择器、视口和控件状态分类。所有标识在本地散列，文件仅包含摘要、时间、成败及耗时，不存参数、图片地址、正文或账号。摘要不等于加密。缓存位于当前用户 ~/.cache/FastComputerControl/routes-v1/timings.json，按记录保留 14 天，最多 512 条，每条最多 7 个时间。失败路线在同一特征下暂不选用。没有可用路线就停止。多进程需沿用设备独占队列。读写异常会失去记忆能力，不能因此重放动作。删除本机该缓存文件可重新学习，不影响账号和安装。
+
+在解压目录运行 node learning-check.mjs。它在临时用户目录启动独立进程，用可控耗时测试首次发现、跨进程选择、校验失败、过期和损坏恢复，不能当作真实业务跑分。

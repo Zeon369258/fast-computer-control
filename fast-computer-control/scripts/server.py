@@ -64,16 +64,16 @@ def perform(job):
         kind=inferred[0]
     if kind=='capabilities':
         from native import pid
-        return dict(version='0.6.1',enabled=sorted(set(os.getenv('FCC_ENABLE','').split(',')) & {'wechat','inventory','inspect','office_online','remote_view','remote_scroll','remote_check'}),
+        return dict(version='0.6.2',enabled=sorted(set(os.getenv('FCC_ENABLE','').split(',')) & {'wechat','inventory','inspect','office_online','remote_view','remote_scroll','remote_check'}),
                     chrome='existing_tab_host_required',windows_bound=pid>0,web_configured=bool(os.getenv('FCC_SITES') or os.getenv('FCC_PUBLIC_ORIGIN')),wps='requires WPS ET')
     if kind=='chrome':
         # Only the authorized browser host has a tab. Do not fake execution.
         from pathlib import Path
         require(set(job)<={'kind','op'} and job.get('op','bind')=='bind','chrome binding only')
         driver=Path(__file__).with_name('chrome.mjs')
-        require(driver.is_file(),'missing driver')
-        return dict(version='0.6.1',route='chrome_host',executed=False,
-                    module=driver.as_uri(),repeat='workflow / pickerWorkflow',requires='existing Chrome tab + documented browser host',
+        require(all(driver.with_name(n).is_file() for n in ('chrome.mjs','history.mjs','workflow.mjs')),'missing driver')
+        return dict(version='0.6.2',route='chrome_host',executed=False,
+                    module=driver.as_uri(),repeat='workflow / pickerWorkflow',learning='local verified route medians',requires='existing Chrome tab + documented browser host',
                     operations=['count','read','wait','assert','click','hover','scroll','fill','select','pick','dismiss','upload','workflow'])
     if kind=='windows':
         from gestures import execute
@@ -98,7 +98,7 @@ def perform(job):
         if job.get('export') is True: result['file']=sheet.export()
         return result
     if kind=='status':
-        return dict(pid=os.getpid(),browser=bool(browser),wps=bool(sheet),version='0.6.1')
+        return dict(pid=os.getpid(),browser=bool(browser),wps=bool(sheet),version='0.6.2')
     if kind in ("wechat","inventory","remote_view","remote_scroll","remote_check","office_online","inspect"):
         require(kind in os.getenv("FCC_ENABLE","").split(","),"adapter disabled")
     if kind in ('web','site','inventory','wechat','remote_check','remote_view','remote_scroll'):
@@ -196,7 +196,7 @@ def dispatch(m):
     p=m.get('params',{})
     if method=='initialize':
         ver=p.get('protocolVersion')
-        return dict(protocolVersion=ver if ver in ('2024-11-05','2025-03-26','2025-06-18','2025-11-25') else '2025-11-25',capabilities={'tools':{}},serverInfo={'name':'fast-computer-control','version':'0.6.1'})
+        return dict(protocolVersion=ver if ver in ('2024-11-05','2025-03-26','2025-06-18','2025-11-25') else '2025-11-25',capabilities={'tools':{}},serverInfo={'name':'fast-computer-control','version':'0.6.2'})
     if method=='ping': return {}
     if method=='tools/list': return dict(tools=tools)
     if method!='tools/call': raise KeyError()

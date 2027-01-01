@@ -30,13 +30,13 @@ def run(full=False):
                 return None if fail else json.loads(x)
             status=dict(kind='status')
             start=go(status)[0]
-            check(start['version']=='0.6.1','version')
+            check(start['version']=='0.6.2','version')
             check(go(dict(kind='capabilities'))[0]['trace']['outcome']=='ok','trace')
             go(dict(kind='windows',op='click',target='Unknown'),fail=True)
             go(dict(kind='web',url='http://localhost/admin'),fail=True)
             check(len(c.tools)==4,'tools')
             host=go(dict(kind='chrome'))[0]
-            check(host['module']==(base/'chrome.mjs').as_uri() and not host['executed'] and
+            check(host['module']==(base/'chrome.mjs').as_uri() and not host['executed'] and host['learning']=='local verified route medians' and
                   host['trace']['outcome']=='not_executed','chrome host boundary')
             go(dict(kind='chrome',op='publish'),fail=True)
             go(dict(kind='chrome'),status,fail=True)

@@ -2,7 +2,7 @@
 // Fast Computer Control | Copyright (C) 2026 Zeon369258
 // https://github.com/Zeon369258/fast-computer-control | See NOTICE (GPL 7b)
 // Loaded in the browser host, never by the website. No listener or stored login.
-export const version = '0.6.1';
+export const version = '0.6.2';
 const requireOK = (ok, why) => { if (!ok) throw Error('FCC: '+why); };
 const pins = new WeakSet();
 const busy = new Set();
@@ -205,7 +205,7 @@ async function frameTarget(tab, frame) {
   requireOK(origin.origin===frame.origin && origin.protocol==='https:' &&
     typeof frame.css==='string' && frame.css.length<513,'invalid frame');
   const outer=tab.playwright.locator(frame.css);
-  const src=await outer.evaluate(e=>e.tagName==='IFRAME' && e.getBoundingClientRect().width>0 ?
+  const src=await outer.evaluate(e=>e.tagName==='IFRAME' && innerWidth>=e.clientWidth&&innerHeight>=e.clientHeight&&e.getBoundingClientRect().width>0 ?
     new URL(e.src).origin+new URL(e.src).pathname : '');
   requireOK(src===origin.origin+frame.path,'wrong frame');
   return tab.playwright.frameLocator(frame.css);
@@ -228,7 +228,7 @@ async function hostAction(tab,pin,fn) {
 
 // Match an exact visible image from an already authorized picker, including
 // when several other thumbnails have the same label. Verify in the parent.
-export async function pick(tab,pin,{frame,css,src,after,allowChanges=false,position=false}) {
+export async function pick(tab,pin,{frame,css,src,after,allowChanges=false,position=undefined}) {
   requireOK(allowChanges===true && typeof css==='string' && css.length<=512 && /(?:^|[ >])img$/.test(css) && !/[,\\]|>>/.test(css) &&
     typeof src==='string' && /^https:\/\//.test(src) && !/["\\\r\n]/.test(src) &&
     typeof after?.css==='string' && after.css.length<=512 && typeof after.src==='string','picker scope');
@@ -239,23 +239,68 @@ export async function pick(tab,pin,{frame,css,src,after,allowChanges=false,posit
     const root=await frameTarget(tab,frame);
     const needle=src.replace(/([\\"])/g,'\\$1');
     const image=root.locator(css+'[src="'+needle+'"]');
-    const valid=await image.evaluate(e=>e.tagName==='IMG'&&e.isConnected&&e.complete&&e.naturalWidth>0&&
-      !!e.getClientRects().length&&!!e.closest('label')?.querySelector('input[type=checkbox]:not(:disabled)')&&
-      !e.closest('a,button,[role=button]'));
-    requireOK(valid,'unavailable image');
-    const a=performance.now();
-    const xy=position===true ? await imagePoint(tab,pin,frame,image) : null;
-    const aimed=performance.now();
-    if(xy)await tab.click(xy);
-    else await image.click({timeoutMs:8000});
-    const b=performance.now();
-    if(after.keepOpen===true){
-      await root.locator('label:has(img[src="'+src+'"]) input[type=checkbox]:checked').waitFor({state:'attached',timeoutMs:3000});
-    } else await tab.playwright.locator(frame.css).waitFor({state:'hidden',timeoutMs:3500});
-    const c=performance.now();
-    const actual=await parent.evaluate(e=>e.complete && e.naturalWidth>0 ? e.src : null);
-    requireOK(actual && actual===new URL(after.src,pin.href).href,'unexpected selection');
-    return {stages:{target:a-t,position:aimed-a,method:xy?"point":"locator",click:b-aimed,checked:c-b,parent:performance.now()-c}};
+
+    const info=await image.evaluate(e=>{
+      const r=e.getBoundingClientRect(),l=e.closest('label');
+      if(e.tagName!=='IMG'||!e.complete||!e.naturalWidth||!e.isConnected||r.width<2||r.height<2||
+        !l?.querySelector('input[type=checkbox]:not(:disabled):not(:checked)')||
+        l.querySelectorAll('input').length!==1||l.querySelectorAll('img').length!==1||
+        e.closest('a,button,[role=button]'))return null;
+      return {x:r.x+r.width/2,y:r.y+r.height/2,w:innerWidth,h:innerHeight};
+    });
+    requireOK(info,'unavailable image');
+    const a=performance.now(),times={};
+    const candidates=[];
+    if(position===undefined&&after.keepOpen===true&&info.y>info.h&&info.y<7900&&info.x>0&&info.x<info.w&&
+        typeof tab.capabilities?.get==='function'&&await readyFrame(tab,frame)&&await rendering(tab)){candidates.push('expand')}
+    async function rendering(tab){
+      const cdp=await tab.capabilities.get('cdp');
+      const reply=await cdp.send('Runtime.evaluate',{expression:'document.visibilityState',returnByValue:true});
+      return reply.result?.value==='visible';
+    }
+    async function readyFrame(tab,frame){
+      const check=()=>tab.playwright.locator(frame.css).evaluate(e=>{
+          const r=e.getBoundingClientRect();
+          return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&
+            !e.style.transform&&e.style.height===r.height+'px'&&getComputedStyle(e).transform==='none'&&
+            document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===e;
+        });
+      while(!await check())if(performance.now()-a>1000)return false;
+      return true;
+    }
+    if(position===true)candidates.push('wheel');
+    candidates.push('locator');
+    const page=new URL(pin.href);
+    const memory=routeHistory(['picker14',page.origin,page.pathname,frame.origin,frame.path,frame.css,css,
+      after.css,!!after.keepOpen,info.w,info.h,info.y>info.h,position],candidates);
+    const method=memory.choice;
+    requireOK(method,'no verified route, inspect picker');
+    let b,c,d,actual;
+    try{
+      if(method==='expand')await anchoredClick(tab,pin,frame,image,info,times);
+      else if(method==='wheel'){
+        const xy=await imagePoint(tab,pin,frame,image);
+        requireOK(xy,'wheel target changed');
+        await tab.click(xy);
+      }else await image.click({timeoutMs:8000});
+      b=performance.now();
+      if(after.keepOpen===true){
+        const until=b+3000;
+        while(!await image.evaluate(e=>!!e.closest('label')?.querySelector('input[type=checkbox]:checked'))){
+          requireOK(performance.now()<until,'check timeout');
+          await new Promise(resolve=>setTimeout(resolve,20));
+        }
+      }else await tab.playwright.locator(frame.css).waitFor({state:'hidden',timeoutMs:3500});
+      c=performance.now();
+      actual=await parent.evaluate(e=>e.complete&&e.naturalWidth>0?e.src:null);
+      requireOK(actual&&actual===new URL(after.src,pin.href).href&&await tab.url()===pin.href,'unexpected selection');
+      d=performance.now();
+    }catch(error){
+      memory.record(method,performance.now()-t,false);
+      throw error;
+    }
+    const saved=memory.record(method,d-t,true);
+    return {stages:{method,known:memory.known,saved,target:a-t,click:b-a,checked:c-b,parent:d-c,...times}};
   });
 }
 
@@ -393,7 +438,7 @@ async function imagePoint(tab,pin,frame,image) {
 
 // One workflow per authorized document and picker layout. Never cache item data.
 import {workflow as createWorkflow} from './workflow.mjs';
-export function pickerWorkflow(tab,pin,{guard,frame,anchor,open,group,position=false,budget=10000}){
+export function pickerWorkflow(tab,pin,{guard,frame,anchor,open,group,position=undefined,budget=10000}){
   requireOK(pins.has(pin)&&pin.tabId===String(tab.id)&&typeof guard==='function'&&
     typeof group==='string'&&group.length<=512&&typeof open==='function','picker workflow');
   const unchanged=async x=>{
@@ -416,7 +461,7 @@ export function pickerWorkflow(tab,pin,{guard,frame,anchor,open,group,position=f
       await tab.playwright.frameLocator(frame.css).locator(css+'[src="'+src+'"]').waitFor({state:'attached',timeoutMs:7000});
       return true;
     }},verify:v=>v===true},
-    {name:'pick',routes:position?{cdp:choose(true),playwright:choose(false)}:{playwright:choose(false)},
+    {name:'pick',routes:{playwright:choose(position)},
       verify:r=>r.ok===true},
     {name:'dismiss',routes:{cdp:async()=>{
       await frameTarget(tab,frame);
@@ -425,4 +470,97 @@ export function pickerWorkflow(tab,pin,{guard,frame,anchor,open,group,position=f
       verify:async r=>r.ok&&!await sameFrame()},
     {name:'verify',routes:{playwright:unchanged},verify:r=>r===true}
   ]});
+}
+
+import {history as routeHistory} from './history.mjs';
+
+// Only resize the enclosing frame, never read a child origin via CDP.
+async function frameLayout(tab,pin,frame,metrics){
+  const cdp=await tab.capabilities.get('cdp');
+  const {frameTree}=await cdp.send('Page.getFrameTree',{});
+  const {executionContextId:contextId}=await cdp.send('Page.createIsolatedWorld',{frameId:frameTree.frame.id,worldName:'FCC 0.6.2 picker'});
+  const invoke=async(fn,args)=>{
+    const r=await cdp.send('Runtime.evaluate',{contextId,returnByValue:true,
+      awaitPromise:true,expression:'('+fn.toString()+')('+JSON.stringify(args)+')'});
+    requireOK(!r.exceptionDetails&&r.result?.value,'layout changed');
+    return r.result.value;
+  };
+  const layout=await invoke(async({frame,href,metrics:m})=>{
+    if(location.href!==href||window.restorePicker||document.hidden)return false;
+    const es=document.querySelectorAll(frame.css),e=es[0];
+    if(es.length!==1||e.tagName!=='IFRAME'||new URL(e.src).origin+new URL(e.src).pathname!==frame.origin+frame.path)return false;
+    const r=e.getBoundingClientRect();
+    if(r.width!==m.w||r.height!==m.h||r.top<0||r.left<0||r.bottom>innerHeight||r.right>innerWidth||
+      getComputedStyle(e).transform!=='none'||e.style.transform||e.style.height!==r.height+'px'||
+      e.style.getPropertyPriority('height')||document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)!==e)return false;
+    const height=e.style.height,larger=Math.ceil(m.y+Math.max(288,r.height/2))+'px';
+    const transform='translateY('+Math.round(r.height/2-m.y)+'px)';
+    const restore=()=>{
+      clearTimeout(timer);
+      delete window.restorePicker;
+      if(e.style.transform===transform)e.style.removeProperty('transform');
+      if(e.style.height===larger)e.style.height=height;
+      return e.isConnected&&e.style.height===height&&!e.style.transform&&e.getBoundingClientRect().height===r.height;
+    };
+    const timer=setTimeout(restore,10000);
+    window.restorePicker=restore;
+    e.style.height=larger;
+    e.style.transform=transform;
+    const b=e.getBoundingClientRect();
+    const x=Math.floor(b.left+m.x),y=Math.floor(b.top+m.y);
+    if(b.height!==parseInt(larger)||document.elementFromPoint(x,y)!==e){
+      restore();return false;
+    }
+    return {x,y,h:b.height};
+  },{frame,href:pin.href,metrics});
+  const point=()=>invoke(({frame,href,metrics:m,h})=>{
+    const es=document.querySelectorAll(frame.css),e=es[0];
+    if(!window.restorePicker||document.hidden||es.length!==1||location.href!==href||
+      new URL(e.src).origin+new URL(e.src).pathname!==frame.origin+frame.path)return false;
+    const r=e.getBoundingClientRect(),x=Math.floor(r.left+m.x),y=Math.floor(r.top+m.y);
+    if(r.height!==h||r.width!==m.w||document.elementFromPoint(x,y)!==e)return false;
+    return [x,y];
+  },{frame,href:pin.href,metrics,h:layout.h});
+  return {layout,cdp,point,restore:()=>invoke(()=>window.restorePicker?.(),{})};
+}
+async function anchoredClick(tab,pin,frame,image,metrics,times){
+  const start=performance.now();
+  const {layout,cdp,point,restore}=await frameLayout(tab,pin,frame,metrics);
+  try{
+    const {h}=layout;
+    const ready=performance.now();
+    const checkSpot=()=>image.evaluate((e,m)=>{
+      const r=e.getBoundingClientRect(),l=e.closest('label');
+      return innerHeight===m.h&&innerWidth===m.w&&e.complete&&e.naturalWidth>0&&
+        Math.abs(r.left+r.width/2-m.x)<1&&Math.abs(r.top+r.height/2-m.y)<1&&
+        e.contains(document.elementFromPoint(m.x,m.y))&&l?.querySelectorAll('input').length===1&&
+        !!l.querySelector('input[type=checkbox]:not(:disabled):not(:checked)')&&!e.closest('a,button,[role=button]');
+    },{...metrics,h});
+    let valid=await checkSpot();
+    while(!valid){
+      requireOK(performance.now()-ready<700,'child alignment');
+      valid=await checkSpot();
+    }
+    const [x,y]=await point();
+    requireOK(await checkSpot(),'target moved');
+    const confirmed=await point();
+    requireOK(confirmed[0]===x&&confirmed[1]===y,'moving overlay');
+    const hit=performance.now();
+    const send=(type,buttons)=>cdp.send('Input.dispatchMouseEvent',{type,x,y,button:'left',buttons,clickCount:1},{timeoutMs:3000});
+    await send('mousePressed',1);
+    const down=performance.now();
+    await send('mouseReleased',0);
+    const up=performance.now();
+    const end=up+2000;
+    while(!await image.evaluate(e=>!!e.closest('label')?.querySelector('input[type=checkbox]:checked'))){
+      await new Promise(resolve=>setTimeout(resolve,20));
+      requireOK(performance.now()<end,'image selection not confirmed');
+    }
+    times.selection=performance.now()-up;
+    Object.assign(times,{layout:ready-start,hit:hit-ready,down:down-hit,up:up-down});
+  }finally{
+    const t=performance.now();
+    await restore();
+    times.restore=performance.now()-t;
+  }
 }

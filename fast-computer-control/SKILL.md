@@ -3,13 +3,13 @@ name: fast-computer-control
 description: Windows 电脑和浏览器操控首选。单次或重复均触发，包括复用已登录 Chrome、网页填表、素材库选图、授权上传、查看设备在线、检查程序窗口、查网页标题和链接、WPS 表格、微信搜索、聚水潭库存、ToDesk、点击输入和滚动。用户无需点名工具。
 ---
 
-# Fast Computer Control V0.6.1
+# Fast Computer Control V0.6.2
 
 公开版默认关闭微信、聚水潭、ToDesk 与窗口枚举。仅在用户授权后在服务环境 FCC_ENABLE 中逐个列出要启用的 kind。已配置的操作直接调用 auto，无需查找 README。设备状态用 office_online 加 machine，窗口统计用 inspect 加 app，官网用 web 加 url，临时表格用 wps 加 rows。不得自动扩权。署名和许可见随附 NOTICE、LICENSE。
 
 ## 重复与跨应用任务
 
-首次完成可核验任务后记录分步耗时。遇到重复先暂停派发，按应用、账号、动作和回读条件归类，参照 WORKFLOW.md 将可信步骤编成工作流。先查业务 API，再按实测选 COM、CDP、Playwright、UIA 或已授权的模板匹配。只在陌生界面或异常弹窗时交给视觉判断。核验后继续，不得为测速重放写入或跨越审批。在同一授权范围内复用 workflow 对象，图库用 pickerWorkflow。查看[示例](WORKFLOW.md)。阶段、间隔和总耗时均需报告。
+首次完成可核验任务后记录分步耗时。遇到重复先暂停派发，按应用、账号、动作和回读条件归类，参照 WORKFLOW.md 将可信步骤编成工作流。先查业务 API，再按实测选 COM、CDP、Playwright、UIA 或已授权的模板匹配。只在陌生界面或异常弹窗时交给视觉判断。核验后继续，不得为测速重放写入或跨越审批。在同一授权范围内复用 workflow 对象，图库用 pickerWorkflow。查看[示例](WORKFLOW.md)。阶段、间隔和总耗时均需报告。工作流会从获准适配器发现能力，优先复用已验证的低延迟路线。将软件版本、页面布局和账号范围绑定到不含隐私的 profile，变更时重建计划。只凭当前授权执行，缓存不能替代审批。
 
 ## 已登录 Chrome · 首选路径
 
@@ -37,7 +37,7 @@ description: Windows 电脑和浏览器操控首选。单次或重复均触发�
 独立运行 scripts/verify.py 做安全冒烟测试。附加 --full 时还会验证 WPS 临时导出。scripts/measure.py 在交互桌面显示两个测试窗口并短暂控制鼠标，须先确认用户要实测，保持前台空闲。scripts/check_office.py 仅用隔离 WPS 验证复用。依赖为 64 位 Python 3.11、requirements.txt、Chrome 和对应桌面软件。
 
 
-## V0.6.1 业务操作与选路
+## V0.6.2 业务操作与选路
 
 每个示例对象均为 auto 的 jobs 数组中的一项。首次用已授权的可逆测试比较时传 compare 为 true。微信与官网分别计时，只对等价结果选择当前连接内中位耗时较低的方式。未测量的首次调用用默认路径。点击、真实键鼠、可见数据和实时 API 语义不同，不能相互替换。失败时核实状态后再选路，不自动重放。
 

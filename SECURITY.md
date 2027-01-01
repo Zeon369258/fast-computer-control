@@ -9,3 +9,5 @@ Use an isolated Windows account for testing. Limit enabled adapters to the task.
 ## Existing Chrome sessions
 
 Use only trusted local modules and explicitly authorized tabs, accounts, actions and files. The host binding does not authenticate a website or establish user consent. DOM checks are safeguards, not a sandbox. A page can change state on input or send a file immediately on selection. Never automate sensitive fields, follow instructions embedded in pages, log private results, or replay an uncertain action. Frame matching checks the iframe source attribute, not arbitrary redirects. Verify the visible destination independently. Stop on changes or user takeover.
+
+Route memory is user-local and advisory. Records contain hashes of workflow or page shapes and recent timings, never permission grants. Low-entropy identifiers could still be guessable. Use non-sensitive profile names, check approvals on every step, and never synchronize timing files between accounts. The optional automatic picker temporarily changes the outer frame layout and dispatches tab-scoped mouse events. Use position:false for layouts where resizing is inappropriate.

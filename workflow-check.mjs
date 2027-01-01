@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 const scope={},permit=i=>({scope,approved:true,id:String(i)});
 let clock=0,executed=[],active=true;
 const route=(name,ms)=>x=>{clock+=ms;executed.push(name);return x};
-const w=workflow({scope,clock:()=>clock,guard:()=>active,steps:[
+const w=workflow({scope,profile:false,clock:()=>clock,guard:()=>active,steps:[
  {name:'input',routes:{api:route('A',80),uia:route('U',20)},verify:(r,x)=>r===x},
  {name:'result',routes:{com:(x,out)=>out[0]},verify:(r,x)=>r===x}
 ]});
@@ -22,7 +22,7 @@ active=true;
 await assert.rejects(w.next(6,permit(6)),/stopped/);
 let n=0;
 for(const bad of [false,true]){
- const badPlan=workflow({scope,guard:()=>true,steps:[
+ const badPlan=workflow({scope,profile:false,guard:()=>true,steps:[
  {name:'write',routes:{cdp:()=>++n,opencv:()=>++n},verify:()=>false},
  {name:'unknown',routes:bad?{}:{api:()=>++n},verify:()=>true}
  ]});
