@@ -27,6 +27,12 @@ const receipt = await fcc.run(tab, pin, [
 
 重复动作优先使用 [workflow](WORKFLOW.md)。跨应用不通过页面脚本取凭据，步骤间继续检验目标。
 
-## 0.6.2 图片选择
+## 0.6.3 图片选择
 
-默认省略 position，自动检测常规定位器和临时展开。position:false 只用常规定位器。position:true 可试显式滚轮。只在已获准的可逆图片选择中用自动方式。选图器需保持打开，能唯一定位目标和未勾选的正常复选框，且页面允许临时调整外层高度。仅用宿主定位器访问子页面。展开方式不读取子框架内部脚本。无稳定命中则停止。若浏览器中断，先检查是否已还原，不盲目重发。stages 包括 method、known、saved 和分段时间。click 包含布局、定位、按下松开、第一次确认及还原，内部项目不要重复求和。checked 是还原后复查。真实页面可能因渲染节流超过 1 秒。
+自动方式适用于获准独占的 Chrome 标签。默认省略 position，keepOpen:true 且宿主有开发接口时，FCC 在定位前发送 Page.startScreencast，请求合成器持续绘制。参数为 1×1 像素、质量 0、每 1000000 帧取一帧。FCC 不读帧事件，不保存或上传画面。开始成功后在 finally 中发送 Page.stopScreencast，计入耗时。宿主和浏览器仍负责处理协议请求。已有其他录屏或不能使用此接口时，务必设置 position:false。连接中断或清理失败时须先核对该标签的调试状态和实际选中结果，不可重放。
+
+可识别下方离屏缩略图及滚动容器时，只走 renderWheel，避免为探索已知的慢方案而额外点一次。按原图属性唯一匹配，滚轮只发一次。连续两次核对图片位置、未勾选的复选框和内层命中，再检查外框、地址与标签，发送按下和松开，最后核对勾选和主图。子页面只通过宿主定位器读取。工作流另行关闭图库并核对所有图片及顺序。
+
+无法识别滚动范围时，仍可按布局选择临时展开或常规定位器。position:'expand' 请求旧展开方案，条件不满足时走常规定位器。position:false 只用常规定位器。position:true 保留旧滚轮和常规定位器的学习选路。三种显式设置均不启动绘制请求。遇到验证、异常遮挡、目标丢失或不确定结果时停止，禁止自动改路重放。
+
+stages 的 wake、target、plan、click、checked、parent、stop 分别对应启动、定位、选路、滚动与点击、勾选、主图、清理。renderWheel 的 frame、wheel、settle、hit、down、up 是 click 内部分段，不重复相加。总耗时以工作流的 pick 步骤为准，包含宿主与计时记录开销。测试边界和失败样本见[版本记录](https://github.com/Zeon369258/fast-computer-control/blob/v0.6.3/CHANGELOG.md)。

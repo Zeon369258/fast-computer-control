@@ -23,7 +23,7 @@ function load(file){
 // Only hashes and verified wall times. A file never supplies executable routes.
 export function history(shape,options){
   const file=join(directory(),'timings.json');
-  const ids=new Map(options.map(name=>[name,hash(['0.6.2',shape,name])]));
+  const ids=new Map(options.map(name=>[name,hash(['0.6.3',shape,name])]));
   const rows=load(file);
   const get=name=>rows[ids.get(name)];
   const valid=options.filter(k=>!get(k)?.failed);
