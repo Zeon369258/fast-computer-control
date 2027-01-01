@@ -6,19 +6,28 @@ from pathlib import Path
 import json,os,subprocess
 import win32gui as gui,win32process as wp
 from native import guard,require
-def window_inventory(kind):
+def window_counts(kinds):
     from office import image
     names={'wechat':{'weixin.exe','wechat.exe'},'wecom':{'wxwork.exe'},'todesk':{'todesk.exe'}}
-    require(kind in names,'app')
-    hits=[]
+    require(all(kind in names for kind in kinds),'app')
+    counts=dict.fromkeys(kinds,0)
+    lookup={exe:kind for kind in kinds for exe in names[kind]}
+    identities={}
     def inspect(w,_):
         if gui.IsWindowVisible(w):
             try:
-                if image(wp.GetWindowThreadProcessId(w)[1]) in names[kind]:hits.append(w)
+                pid=wp.GetWindowThreadProcessId(w)[1]
+                if pid not in identities:identities[pid]=image(pid)
+                kind=lookup.get(identities[pid])
+                if kind:counts[kind]+=1
             except (OSError,ValueError):pass
         return True
     gui.EnumWindows(inspect,None)
-    return {'app':kind,'visible_windows':len(hits),'mode':'metadata-only'}
+    return {k:dict(app=k,visible_windows=n,mode='metadata-only') for k,n in counts.items()}
+
+def window_inventory(kind):
+    return window_counts([kind])[kind]
+
 def route(job):
     guard()
     kind=job.get('kind')

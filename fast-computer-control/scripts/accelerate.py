@@ -66,10 +66,16 @@ class Public:
         if not self.http:
             self.http=http.client.HTTPSConnection(self.host,timeout=9)
             self.resources.callback(self.http.close)
-        self.http.request('GET',path,headers={'Accept':'text/html','Accept-Encoding':'identity'})
+        self.http.request('GET',path,headers={'Accept':'text/html','Accept-Encoding':'gzip, identity'})
         r=self.http.getresponse()
         body=r.read(4*1024*1024)
         require(r.status==200 and 'text/html' in r.getheader('Content-Type','') and len(body)<4194304,'web response')
+        encoding=r.getheader('Content-Encoding','identity').lower()
+        require(encoding in ('identity','gzip'),'encoding')
+        if encoding=='gzip':
+            import io,gzip
+            with gzip.GzipFile(fileobj=io.BytesIO(body)) as f:body=f.read(4194304)
+            require(len(body)<4194304,'large page')
         h=Heading()
         h.feed(body.decode('utf-8'))
         return self.validate(h.values)

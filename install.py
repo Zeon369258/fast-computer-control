@@ -11,13 +11,13 @@ NAME='fast-computer-control'
 HOME=Path(os.environ.get('CODEX_HOME') or Path.home()/'.codex').expanduser().resolve()
 SRC=ROOT/NAME
 DEST=HOME/'skills'/NAME
-RT=HOME/'runtimes'/'fcc05'
+RT=HOME/'runtimes'/'fcc051'
 PY=RT/'Scripts'/'python.exe'
 CFG=HOME/'config.toml'
 RULES=HOME/'AGENTS.md'
-VERSION='0.5.0'
+VERSION='0.5.1'
 OLD='2db434a43199e1123e996f2504b55c193d97df861a0644fd903d80faa4a449d7'
-OLD={OLD,'835499c2f4a1191f350e8450f8d300f993f4264eb16dbb63658ca830cb72983a'}
+OLD={OLD,'6e1899de58a2a3febfed65eca35d194adbf2a6766054ece1343586f50197cea8','835499c2f4a1191f350e8450f8d300f993f4264eb16dbb63658ca830cb72983a'}
 def require(ok,err):
     if not ok:raise RuntimeError(err)
 def digest(folder):
@@ -47,7 +47,9 @@ def plan():
     require(len(matches)==txt.count('<!-- FCC:')==txt.count('<!-- /FCC -->') and len(matches)<=1,'rules conflict')
     if matches:
         m=matches[0]
-        require(m.group().strip()==block or (current in OLD and m.group().strip()==(DEST/'rules.md').read_text('utf-8').strip()),'local rule differs')
+        local=m.group().strip().replace('\r\n','\n')
+        require(local==block or (current in OLD and local==(DEST/'rules.md').read_text('utf-8').strip()),'local rule differs')
+        if '\r\n' in m.group():block=block.replace('\n','\r\n')
         a2=a.replace(m.group().encode(),block.encode(),1)
     else:a2=a+(b'\n\n' if a else b'')+block.encode()+b'\n'
     cfg=parse(c)
@@ -57,7 +59,7 @@ def plan():
         prior=section[NAME]
         require(current and prior.get('args')==params['args'] and prior.get('enabled',True),'custom MCP definition')
         path=prior['command']
-        require(Path(path) in (PY,HOME/'runtimes/fcc041/Scripts/python.exe',HOME/'runtimes/fcc04/Scripts/python.exe'),'custom MCP path')
+        require(Path(path) in (PY,HOME/'runtimes/fcc05/Scripts/python.exe',HOME/'runtimes/fcc041/Scripts/python.exe',HOME/'runtimes/fcc04/Scripts/python.exe'),'custom MCP path')
         if path==str(PY):c2=c
         else:
             line=('command = '+json.dumps(path)).encode()
@@ -88,7 +90,7 @@ def install():
     setup()
     test(SRC)
     stamp=datetime.datetime.now().strftime('%Y%m%d-%H%M%S')+'-'+uuid4().hex[:6]
-    bak=HOME/'backups'/('fcc05-'+stamp)
+    bak=HOME/'backups'/('fcc051-'+stamp)
     bak.mkdir(parents=True)
     for p in (RULES,CFG):
         if p.exists():shutil.copy2(p,bak/p.name)

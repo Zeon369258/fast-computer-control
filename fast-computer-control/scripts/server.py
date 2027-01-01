@@ -64,7 +64,7 @@ def perform(job):
         kind=inferred[0]
     if kind=='capabilities':
         from native import pid
-        return dict(version='0.5.0',enabled=sorted(set(os.getenv('FCC_ENABLE','').split(',')) & {'wechat','inventory','inspect','office_online','remote_view','remote_scroll','remote_check'}),
+        return dict(version='0.5.1',enabled=sorted(set(os.getenv('FCC_ENABLE','').split(',')) & {'wechat','inventory','inspect','office_online','remote_view','remote_scroll','remote_check'}),
                     windows_bound=pid>0,web_configured=bool(os.getenv('FCC_SITES') or os.getenv('FCC_PUBLIC_ORIGIN')),wps='requires WPS ET')
     if kind=='windows':
         from gestures import execute
@@ -89,7 +89,7 @@ def perform(job):
         if job.get('export') is True: result['file']=sheet.export()
         return result
     if kind=='status':
-        return dict(pid=os.getpid(),browser=bool(browser),wps=bool(sheet),version='0.5.0')
+        return dict(pid=os.getpid(),browser=bool(browser),wps=bool(sheet),version='0.5.1')
     if kind in ("wechat","inventory","remote_view","remote_scroll","remote_check","office_online","inspect"):
         require(kind in os.getenv("FCC_ENABLE","").split(","),"adapter disabled")
     if kind in ('web','site','inventory','wechat','remote_check','remote_view','remote_scroll'):
@@ -109,15 +109,33 @@ tool('edit_batch','Guarded Win32 EDIT copy/write/input. Steps require op, before
 def auto(jobs):
     require(isinstance(jobs,list) and 0<len(jobs)<=64,'batch size')
     results=[]
+    windows={}
+    # Only distinct adjacent metadata requests can share one live enumeration.
     for i,job in enumerate(jobs):
         start=time.perf_counter()
         kind=job.get('kind') if isinstance(job,dict) else None
         if kind not in tools[0]['inputSchema']['properties']['jobs']['items']['properties']['kind']['enum']:kind='inferred'
         trace=dict(kind=kind,route=kind,outcome='stop',fallback=None)
         try:
-            result=perform(job)
+            if kind=='inspect' and set(job)=={'kind','app'}:
+                guard()
+                require('inspect' in os.getenv('FCC_ENABLE','').split(','),'adapter disabled')
+                from routes import window_counts
+                if not windows:
+                    apps=[]
+                    for task in jobs[i:i+3]:
+                        if not isinstance(task,dict) or set(task)!={'kind','app'} or task['kind']!='inspect':break
+                        name=task['app']
+                        if name not in ('wechat','wecom','todesk') or name in apps:break
+                        apps.append(name)
+                    require(apps,'app')
+                    windows=window_counts(apps)
+                result=windows.pop(job['app'])
+                trace['route']='EnumWindows'
+            else:
+                result=perform(job)
             if isinstance(result,dict):
-                trace.update(route=result.get('route',kind),fallback=result.get('fallback'))
+                trace.update(route=result.get('route',trace['route']),fallback=result.get('fallback'))
             trace['outcome']='ok' if not isinstance(result,dict) or result.get('executed',True) else 'not_executed'
             results.append(dict(result,trace=trace) if isinstance(result,dict) else result)
         except Exception as e:
@@ -142,7 +160,7 @@ def dispatch(m):
     p=m.get('params',{})
     if method=='initialize':
         ver=p.get('protocolVersion')
-        return dict(protocolVersion=ver if ver in ('2024-11-05','2025-03-26','2025-06-18','2025-11-25') else '2025-11-25',capabilities={'tools':{}},serverInfo={'name':'fast-computer-control','version':'0.5.0'})
+        return dict(protocolVersion=ver if ver in ('2024-11-05','2025-03-26','2025-06-18','2025-11-25') else '2025-11-25',capabilities={'tools':{}},serverInfo={'name':'fast-computer-control','version':'0.5.1'})
     if method=='ping': return {}
     if method=='tools/list': return dict(tools=tools)
     if method!='tools/call': raise KeyError()

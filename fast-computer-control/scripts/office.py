@@ -4,7 +4,6 @@
 """WPS ET. Only create and edit an isolated unsaved scratch book."""
 import os,math
 import win32process as wp,win32api as api,ctypes as ct
-import win32com.client
 from native import guard,require
 
 def image(pid):
@@ -21,6 +20,7 @@ def image(pid):
 
 class Scratch:
     def __init__(self):
+        import win32com.client
         old=set(wp.EnumProcesses())
         app=win32com.client.DispatchEx('ket.Application')
         self.pid=wp.GetWindowThreadProcessId(app.Hwnd)[1]
@@ -32,6 +32,7 @@ class Scratch:
         self.name=self.book.Name
         self.version=str(app.Version)
         self.previous=None
+        self.shape=None
     def owned(self):
         return (not self.app.Visible and self.app.Workbooks.Count==1 and self.book.Name==self.name and
                 wp.GetWindowThreadProcessId(self.app.Hwnd)[1]==self.pid and not self.book.Path)
@@ -45,8 +46,13 @@ class Scratch:
                 require((type(v) in (int,float) and abs(v)<1e12 and math.isfinite(v)) or
                         (isinstance(v,str) and 0<len(v)<=256 and v.isprintable() and v.strip() and v.lstrip()[0] not in '=+-@'),'unsafe cell')
         guard()
-        region=self.tab.Range(self.tab.Cells(1,1),self.tab.Cells(len(rows),n))
-        if self.previous is not None:self.previous.ClearContents()
+        size=(len(rows),n)
+        if self.shape==size and self.previous is not None:
+            region=self.previous
+        else:
+            region=self.tab.Range(self.tab.Cells(1,1),self.tab.Cells(len(rows),n))
+            if self.previous is not None:self.previous.ClearContents()
+        self.shape=None
         expected=tuple(tuple(r) for r in rows)
         region.NumberFormat='@'
         region.Value2=expected if len(rows)*n>1 else rows[0][0]
@@ -56,6 +62,7 @@ class Scratch:
         actual=region.Value2
         if len(rows)*n==1:actual=((actual,),)
         require(tuple(map(tuple,actual))==expected,'cell mismatch')
+        self.shape=size
         return dict(adapter='wps-et',pid=self.pid,exe=self.exe,version=self.version,cells=n*len(rows),verified=True)
     def export(self):
         from pathlib import Path
