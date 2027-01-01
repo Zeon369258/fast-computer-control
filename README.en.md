@@ -1,6 +1,6 @@
 # Fast Computer Control
 
-A Windows Skill and a local stdio MCP server for Codex. Group predictable steps into a single call and verify what the target application actually received. [中文文档](README.md)
+A Windows Skill and a local stdio MCP server for Codex. Group predictable steps into a single call and verify what the target application actually received. [中文文档](README.md) · [Release history and benchmarks (中文)](CHANGELOG.md)
 
 A remote test once showed a successful click and an empty input box. The fix was to send scan codes and verify the resulting cells in a separate WPS workbook. That distinction matters for benchmarks too. Reading HTML and clicking a link answer different questions.
 

@@ -1,6 +1,6 @@
 # Fast Computer Control
 
-**A Windows Skill and local MCP server for Codex.** Batch repeatable actions, check results, and compare equivalent routes. [English guide](README.en.md)
+**A Windows Skill and local MCP server for Codex.** Batch repeatable actions, check results, and compare equivalent routes. [English guide](README.en.md) · [历次更新与速度对比](CHANGELOG.md)
 
 [下载 v0.5.1](https://github.com/Zeon369258/fast-computer-control/releases/download/v0.5.1/fast-computer-control-v0.5.1-windows.zip) · [安装说明](AGENTS.md) · [使用示例](fast-computer-control/SKILL.md) · [报告问题](https://github.com/Zeon369258/fast-computer-control/issues/new/choose)
 
