@@ -2,7 +2,7 @@
 // Fast Computer Control | Copyright (C) 2026 Zeon369258
 // https://github.com/Zeon369258/fast-computer-control | See NOTICE (GPL 7b)
 // Loaded in the browser host, never by the website. No listener or stored login.
-export const version = '0.6.4';
+export const version = '0.6.7';
 const requireOK = (ok, why) => { if (!ok) throw Error('FCC: '+why); };
 const pins = new WeakSet();
 const busy = new Set();
@@ -527,7 +527,7 @@ import {history as routeHistory} from './history.mjs';
 async function frameLayout(tab,pin,frame,metrics){
   const cdp=await tab.capabilities.get('cdp');
   const {frameTree}=await cdp.send('Page.getFrameTree',{});
-  const {executionContextId:contextId}=await cdp.send('Page.createIsolatedWorld',{frameId:frameTree.frame.id,worldName:'FCC 0.6.4 picker'});
+  const {executionContextId:contextId}=await cdp.send('Page.createIsolatedWorld',{frameId:frameTree.frame.id,worldName:'FCC 0.6.7 picker'});
   const invoke=async(fn,args)=>{
     const r=await cdp.send('Runtime.evaluate',{contextId,returnByValue:true,
       awaitPromise:true,expression:'('+fn.toString()+')('+JSON.stringify(args)+')'});
@@ -679,3 +679,23 @@ async function locked_readPages(tab,pin,options){
 }
 
 import {withTab} from './control.mjs';
+
+import {identifySite,readSite as readSiteRows} from './sites.mjs';
+const boundSites=new WeakMap();
+export async function siteScope(tab,app){
+  const href=await tab.url();
+  const id=identifySite(app,href);
+  const pin=scope(tab,href);
+  boundSites.set(pin,id);
+  return pin;
+}
+export async function readSite(tab,pin,options){
+  return withTab(tab.id,async()=>{
+    requireOK(boundSites.has(pin)&&!stopped.has(pin)&&!busy.has(tab.id)&&
+      boundSites.get(pin)===identifySite(options.app,pin.href),'site binding');
+    busy.add(tab.id);
+    try{return await readSiteRows(tab,pin,options)}
+    catch(e){stopped.add(pin);throw e}
+    finally{busy.delete(tab.id)}
+  });
+}

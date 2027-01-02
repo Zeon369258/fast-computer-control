@@ -74,3 +74,54 @@ with ExitStack() as stack:
             assert valid and values=={'title':'Example','h1':'Text'}
     assert site.http.request.call_count==7
 print('response limits and malformed encodings passed')
+
+# CSV is parsed as data. The browser count excludes the header.
+from tempfile import TemporaryDirectory
+from download import valid_csv
+with TemporaryDirectory() as folder:
+    sample = Path(folder) / 'data.csv'
+    for encoding in ('utf-8-sig', 'gb18030'):
+        sample.write_bytes('ID,Name\r\n001,"a,b"\r\n002,"two\nlines"'.encode(encoding))
+        assert valid_csv(sample, encoding, 2)
+        assert not valid_csv(sample, encoding, 1)
+        assert not valid_csv(sample, encoding, 3)
+    for invalid in (b'', b'a,b\n1', b'a,b\n1,2,3', b'a,b\n1,"x', b'a,b\n1,\0', b'a,b\n1,\xff', b',\n1,2'):
+        sample.write_bytes(invalid)
+        assert not valid_csv(sample, 'utf-8-sig', 1)
+print('CSV encoding, shape, row count and quoting passed')
+from apps import matches,alias
+assert alias('飞书') == alias('Lark') == 'feishu'
+assert matches('ref ABC total JPY 12,345.67', ['ABC', '12,345.67'])
+for value in ('345.67', '12,345', '12345', '67'):
+    assert not matches('JPY 12,345.67', [value])
+assert not matches('visible label', ['visible', 'absent'])
+print('UIA aliases and partial amount filters passed')
+
+from catalog import ALIASES,CATALOG,EXES
+from bridge import compare,capture
+assert len(ALIASES)==sum(1+len(v['aliases']) for v in CATALOG.values())
+assert len(set.union(*EXES.values()))==sum(map(len,EXES.values()))
+for name in ['微信','企微','WPS','飞书','钉钉','记事本','资源管理器']:
+    assert alias(name) in EXES
+for name in ['小红书','知乎','抖音','TikTok','X','Facebook','Instagram']:
+    assert CATALOG[alias(name)]['hosts']
+def line(key,amount=100):
+    return [key,'2026-12-31','JPY',amount]
+result=compare(dict(kind='reconcile',left=[line('001'),line('2'),line('3'),line('3'),line('4')],
+                    right=[line('001'),line('2',101),line('3'),line('1')]))
+assert result['counts']==dict(equal=1,different=1,duplicate=1,left_only=1,right_only=1)
+assert not result['truncated']
+for value in ['100',10.5,True]:
+    try:compare(dict(kind='reconcile',left=[line('a',value)],right=[line('a')]))
+    except ValueError:pass
+    else:raise AssertionError('minor units')
+source=dict(app='sample',window=1,pid=2,terms=['label'])
+dest=[]
+def stop_second(job):
+    if job['window']==2:raise ValueError('changed')
+    return dict(app='sample',text='label')
+try:capture(dict(kind='capture',armed=True,sources=[source,dict(source,window=2)]),stop_second,dest.append)
+except ValueError:pass
+else:raise AssertionError('partial handoff')
+assert not dest
+print('catalog, reconciliation and guarded handoff passed')

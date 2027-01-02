@@ -62,19 +62,38 @@ def perform(job):
         inferred=[name for key,name in [('rows','wps'),('actions','desktop'),('fields','form'),('sku','inventory'),('query','wechat'),('path','site')] if key in job]
         require(len(inferred)==1,'ambiguous route')
         kind=inferred[0]
+    if kind=='catalog':
+        from catalog import describe
+        return describe(job)
+    if kind=='reconcile':
+        from bridge import compare
+        return compare(job)
+    if kind=='capture':
+        from bridge import capture
+        return capture(job,perform,perform)
+    if kind=='app':
+        from apps import run
+        return run(job)
     if kind=='capabilities':
+        from apps import policy
         from native import pid
-        return dict(version='0.6.4',enabled=sorted(set(os.getenv('FCC_ENABLE','').split(',')) & {'wechat','inventory','inspect','office_online','remote_view','remote_scroll','remote_check'}),
-                    chrome='existing_tab_host_required',windows_bound=pid>0,web_configured=bool(os.getenv('FCC_SITES') or os.getenv('FCC_PUBLIC_ORIGIN')),wps='requires WPS ET')
+        return dict(version='0.6.7',enabled=sorted(set(os.getenv('FCC_ENABLE','').split(',')) & {'wechat','inventory','inspect','office_online','remote_view','remote_scroll','remote_check'}),
+                    apps=sorted(policy()),handoff=['capture','reconcile'],app_ops=['position','scroll','survey','field','search','locate','match','read','tabs','tab'],chrome='existing_tab_host_required',windows_bound=pid>0,web_configured=bool(os.getenv('FCC_SITES') or os.getenv('FCC_PUBLIC_ORIGIN')),wps='requires WPS ET')
     if kind=='chrome':
         # Only the authorized browser host has a tab. Do not fake execution.
         from pathlib import Path
-        require(set(job)<={'kind','op'} and job.get('op','bind')=='bind','chrome binding only')
+        require(set(job)<={'kind','op','app'} and job.get('op','bind')=='bind','chrome binding only')
+        site={}
+        if 'app' in job:
+            from catalog import CATALOG,alias
+            key=alias(job['app'])
+            require(CATALOG.get(key,{}).get('hosts'),'no site mapping')
+            site={'app':key,'hosts':CATALOG[key]['hosts'],'bind':'siteScope'}
         driver=Path(__file__).with_name('chrome.mjs')
-        require(all(driver.with_name(n).is_file() for n in ('chrome.mjs','history.mjs','workflow.mjs','reports.mjs')),'missing driver')
-        return dict(version='0.6.4',route='chrome_host',executed=False,
+        require(all(driver.with_name(n).is_file() for n in ('catalog.json','sites.mjs','chrome.mjs','history.mjs','workflow.mjs','reports.mjs')),'missing driver')
+        return dict(version='0.6.7',route='chrome_host',executed=False,
                     module=driver.as_uri(),repeat='workflow / pickerWorkflow',learning='local verified route medians',requires='existing Chrome tab + documented browser host',
-                    operations=['count','read','wait','assert','click','hover','scroll','fill','select','pick','dismiss','upload','workflow','readPages'])
+                    **site,operations=['siteScope','readSite','count','read','wait','assert','click','hover','scroll','fill','select','pick','dismiss','upload','workflow','readPages'])
     if kind=='windows':
         from gestures import execute
         return execute(job)
@@ -98,7 +117,7 @@ def perform(job):
         if job.get('export') is True: result['file']=sheet.export()
         return result
     if kind=='status':
-        return dict(pid=os.getpid(),browser=bool(browser),wps=bool(sheet),version='0.6.4')
+        return dict(pid=os.getpid(),browser=bool(browser),wps=bool(sheet),version='0.6.7')
     if kind in ("wechat","inventory","remote_view","remote_scroll","remote_check","office_online","inspect"):
         require(kind in os.getenv("FCC_ENABLE","").split(","),"adapter disabled")
     if kind in ('web','site','inventory','wechat','remote_check','remote_view','remote_scroll'):
@@ -111,7 +130,7 @@ O={'type':'object'}
 A={'type':'array','items':O}
 def tool(name,desc,props,required):
     return dict(name=name,description=desc,inputSchema=dict(type='object',properties=props,required=required,additionalProperties=False))
-tools=[tool('auto','Preferred Windows and browser automation. For existing Chrome, use kind=chrome first: returns a host module, not execution. Use the Skill to run that module on a verified live tab, including authenticated pickers and approved uploads. Never report a binding as success. Use jobs with kind=office_online + machine (ToDesk status), inspect + app (wechat/wecom/todesk window count), wps + rows (scratch readback), web + url (approved title/H1 and optional links), windows + target + op (bound EDIT), capabilities (configuration). query=Weixin local search only, sku=visible ERP inventory, path=configured public site, compare=true for reversible speed tests. remote_check requires an armed WPS test window and machine. Infer route from rows (WPS), fields (local test form), actions (pinned EDIT) or explicit kind. Desktop accepts before, value and optional source, events or click. Reuses one session. No external submissions.',{'jobs':{'type':'array','minItems':1,'maxItems':64,'items':{'type':'object','properties':{'kind':{'enum':['status','capabilities','chrome','windows','web','desktop','form','wps','inspect','office_online','sku','site','inventory','wechat','remote_check','remote_view','remote_scroll']},'url':S,'links':{'type':'boolean'},'op':S,'point':{'type':'array','items':{'type':'integer'}},'end':{'type':'array','items':{'type':'integer'}},'key':S,'before':S,'value':S,'query':S,'sku':S,'summary':{'type':'boolean'},'path':S,'click':{'type':'boolean'},'compare':{'type':'boolean'},'machine':S,'token':S,'direction':{'enum':['up','down']},'armed':{'type':'boolean'},'app':S,'export':{'type':'boolean'},'target':S,'control':{'type':'integer'},'actions':A,'fields':O,'check_button':S,'expected':S,'rows':{'type':'array','items':{'type':'array'}}}}}},['jobs']),
+tools=[tool('auto','Preferred Windows and browser automation. catalog + app for desktop/social routes. app survey counts controls, field and search require allowed IDs. capture + armed + sources reads pinned labels into WPS scratch. reconcile compares supplied left/right rows [key, ISO date, currency, integer minor units]. For Windows apps including Feishu (飞书) use kind=app + app + op=locate, then match or read with terms, window and pid. Use tabs to check allowed tabs before tab. Only configured apps. For existing Chrome, use kind=chrome first: returns a host module, not execution. Use the Skill to run that module on a verified live tab, including authenticated pickers and approved uploads. Never report a binding as success. Use jobs with kind=office_online + machine (ToDesk status), inspect + app (catalog executable window count), wps + rows (scratch readback), web + url (approved title/H1 and optional links), windows + target + op (bound EDIT), capabilities (configuration). query=Weixin local search only, sku=visible ERP inventory, path=configured public site, compare=true for reversible speed tests. remote_check requires an armed WPS test window and machine. Infer route from rows (WPS), fields (local test form), actions (pinned EDIT) or explicit kind. Desktop accepts before, value and optional source, events or click. Reuses one session. No external submissions.',{'jobs':{'type':'array','minItems':1,'maxItems':64,'items':{'type':'object','properties':{'kind':{'enum':['status','capabilities','catalog','capture','reconcile','app','chrome','windows','web','desktop','form','wps','inspect','office_online','sku','site','inventory','wechat','remote_check','remote_view','remote_scroll']},'url':S,'links':{'type':'boolean'},'op':S,'point':{'type':'array','items':{'type':'integer'}},'end':{'type':'array','items':{'type':'integer'}},'key':S,'before':S,'value':S,'query':S,'sku':S,'summary':{'type':'boolean'},'path':S,'click':{'type':'boolean'},'compare':{'type':'boolean'},'machine':S,'token':S,'direction':{'enum':['up','down']},'armed':{'type':'boolean'},'app':S,'group':S,'control_id':S,'sources':A,'left':{'type':'array','items':{'type':'array'}},'right':{'type':'array','items':{'type':'array'}},'window':{'type':'integer'},'pid':{'type':'integer'},'terms':{'type':'array','items':S},'export':{'type':'boolean'},'target':S,'control':{'type':'integer'},'actions':A,'fields':O,'check_button':S,'expected':S,'rows':{'type':'array','items':{'type':'array'}}}}}},['jobs']),
 tool('open_local','Open the preconfigured local test page.',{},[]),
 tool('form','Fill empty local text fields, check and verify reset.',{'fields':O,'check_button':S,'expected':S},['fields','check_button','expected']),
 tool('edit_batch','Guarded Win32 EDIT copy/write/input. Steps require op, before and value.',{'actions':A,'control':{'type':'integer'},'target':S},['actions','target'])]
@@ -154,12 +173,13 @@ def auto(jobs):
                 guard()
                 require('inspect' in os.getenv('FCC_ENABLE','').split(','),'adapter disabled')
                 from routes import window_counts
+                from catalog import alias,EXES
                 if not windows:
                     apps=[]
                     for task in jobs[i:i+3]:
                         if not isinstance(task,dict) or set(task)!={'kind','app'} or task['kind']!='inspect':break
                         name=task['app']
-                        if name not in ('wechat','wecom','todesk') or name in apps:break
+                        if alias(name) not in EXES or name in apps:break
                         apps.append(name)
                     require(apps,'app')
                     windows=window_counts(apps)
@@ -196,7 +216,7 @@ def dispatch(m):
     p=m.get('params',{})
     if method=='initialize':
         ver=p.get('protocolVersion')
-        return dict(protocolVersion=ver if ver in ('2024-11-05','2025-03-26','2025-06-18','2025-11-25') else '2025-11-25',capabilities={'tools':{}},serverInfo={'name':'fast-computer-control','version':'0.6.4'})
+        return dict(protocolVersion=ver if ver in ('2024-11-05','2025-03-26','2025-06-18','2025-11-25') else '2025-11-25',capabilities={'tools':{}},serverInfo={'name':'fast-computer-control','version':'0.6.7'})
     if method=='ping': return {}
     if method=='tools/list': return dict(tools=tools)
     if method!='tools/call': raise KeyError()
@@ -208,7 +228,7 @@ def dispatch(m):
         from control import desktop_control
         args=p.get('arguments',{})
         metadata=name=='auto' and all(isinstance(j,dict) and j.get('kind') in
-            ('capabilities','chrome','status','office_online') for j in args.get('jobs',[]))
+            ('capabilities','catalog','reconcile','chrome','status','office_online') for j in args.get('jobs',[]))
         with nullcontext() if metadata else desktop_control():
             result=handlers[name](**args)
         return dict(content=[dict(type='text',text=result)])

@@ -1,11 +1,17 @@
 ---
 name: fast-computer-control
-description: Windows 电脑和浏览器操控首选。单次或重复均触发，包括复用已登录 Chrome、网页填表、素材库选图、授权上传、查看设备在线、检查程序窗口、查网页标题和链接、WPS 表格、微信搜索、聚水潭库存、ToDesk、点击输入和滚动。用户无需点名工具。
+description: Windows 原生应用、WPS、飞书、钉钉、微信、企微、小红书、知乎、抖音、TikTok、X、Facebook、Instagram 等、手机与电脑跨应用核对、浏览器操控首选。单次或重复均触发，包括复用已登录 Chrome、网页填表、素材库选图、授权上传、查看设备在线、检查程序窗口、查网页标题和链接、WPS 表格、微信搜索、聚水潭库存、ToDesk、点击输入和滚动。用户无需点名工具。
 ---
 
-# Fast Computer Control V0.6.4
+# Fast Computer Control V0.6.7
 
 公开版默认关闭微信、聚水潭、ToDesk 与窗口枚举。仅在用户授权后在服务环境 FCC_ENABLE 中逐个列出要启用的 kind。已配置的操作直接调用 auto，无需查找 README。设备状态用 office_online 加 machine，窗口统计用 inspect 加 app，官网用 web 加 url，临时表格用 wps 加 rows。不得自动扩权。署名和许可见随附 NOTICE、LICENSE。
+
+手机与电脑跨应用核对时，手机沿用现有授权手机工具。飞书等 Windows 客户端先用 FCC auto 的 kind=app、app=feishu、op=locate，按 SKILL.md 在同一窗口 match 或 read。inspect 只数窗口。支持的桌面应用不得直接跳到内置操控。分别核验来源、账号、日期、币种、金额及唯一业务标识。仅可见文字命中不能判定已报销。无权限、未暴露控件或匹配不唯一时说明原因，禁止扩大授权、重放或自动操作审批。
+
+## 桌面应用
+
+先看 [APPS.md](APPS.md)。auto 的 catalog 加 app 查询路径，app 的 survey 检查可见控件，capture 把获准的唯一标签写入 WPS 临时表，reconcile 核对来源数据。社媒网站用 chrome 加 app，在现有标签执行 siteScope、readSite。目录不代表可用或授权。
 
 ## 重复与跨应用任务
 
@@ -29,7 +35,7 @@ description: Windows 电脑和浏览器操控首选。单次或重复均触发�
 - 传 rows 二维数组会选择 WPS 表格 COM。仅处理新建隔离工作簿，每次覆盖其中上一批临时数据，最多 1000 行、32 列。默认不保存。需要导出时，仅在已授权的独立客户端启动环境指明已存在的 FCC_EXPORT_DIR，传 export 为 true，保存为随机新文件。验证文件内容再交付。仅传普通文本与有限数值，拒绝公式和危险前缀。
 - 传 fields、check_button、expected 触发受控本地表单。仅适用于启动时已设置 FCC_URL 的自有回环 HTTP 页面，要求独立空文本框、精确 label、无提交行为的检查按钮和能同步更新 output 并清空字段的页面。以 JS 完成事件和验证，不等效于真实键盘。普通线上页面用获准的 Playwright 定位器，按实际页面核验。不要扩展服务网络权限。
 - 传 target、control 和 actions 触发标准 Win32 EDIT。只能对启动时明确指定 FCC_PID 和 FCC_TITLES（完整标题用竖线隔开）的授权窗口工作。单步包含 before、value。source 指定同一进程另一个窗口并比对源值，click 为 true 时定向点击后写入，events 为 true 时需前台空框并调用 SendInput。每批至多 16 步。默认无绑定，不要把测试 PID 长期写入配置。
-- 传 kind 为 inspect 和 app 为 wechat、wecom 或 todesk，只统计可见窗口。office_online 需传 machine 设备名，仅通过本机 ToDesk CLI 查询目标办公室设备在线状态，可用 FCC_TODESK 指定受信任的官方程序位置。此状态查询不会远控、读取聊天或自动发送。
+- 传 kind 为 inspect 和 app 为 wechat、wecom、feishu 或 todesk，只统计可见窗口。office_online 需传 machine 设备名，仅通过本机 ToDesk CLI 查询目标办公室设备在线状态，可用 FCC_TODESK 指定受信任的官方程序位置。此状态查询不会远控、读取聊天或自动发送。
 - 通过脚本调用时可用 scripts/measure.py 中的 Client，每项任务只建一个实例，最后 close。设置工作目录、PID、目标和输出位置时只能使用已核实的本机值。无专用能力或不符合前提时，按平台规则使用内置工具，不盲发坐标。
 
 ## 验证
@@ -37,7 +43,7 @@ description: Windows 电脑和浏览器操控首选。单次或重复均触发�
 独立运行 scripts/verify.py 做安全冒烟测试。附加 --full 时还会验证 WPS 临时导出。scripts/measure.py 在交互桌面显示两个测试窗口并短暂控制鼠标，须先确认用户要实测，保持前台空闲。scripts/check_office.py 仅用隔离 WPS 验证复用。依赖为 64 位 Python 3.11、requirements.txt、Chrome 和对应桌面软件。
 
 
-## V0.6.4 业务操作与选路
+## V0.6.7 业务操作与选路
 
 每个示例对象均为 auto 的 jobs 数组中的一项。首次用已授权的可逆测试比较时传 compare 为 true。微信与官网分别计时，只对等价结果选择当前连接内中位耗时较低的方式。未测量的首次调用用默认路径。点击、真实键鼠、可见数据和实时 API 语义不同，不能相互替换。失败时核实状态后再选路，不自动重放。
 
@@ -54,4 +60,4 @@ description: Windows 电脑和浏览器操控首选。单次或重复均触发�
 - 标准 EDIT 可传 {"kind":"windows","target":"FCC Target","control":101,"op":"locate"}。其它 op 要求前台、armed 为 true 和精确 before。click、drag 使用控件内像素 point 和可选 end，scroll 使用 direction，shortcut 仅支持 Ctrl+A、Home、End。input 要求空框和 value。定向消息不是真实鼠标。检查返回的选区及滚动位置，操作效果不明先停。
 - auto 结果附 trace，记录路径、耗时和回退原因。默认不写日志。设置 FCC_LOG_DIR 可将不含正文的执行记录追加到本机专用目录。
 
-导出文件先检查系统另存为及文件完整性。按 CHROME.md 使用 download.py 和 readPages。遇到占用不要重放。
+优先整表导出，按已知格式接收 XLSX 或 CSV，点击前准备保存监听。先检查系统另存为及文件完整性。按 CHROME.md 使用 download.py 和 readPages。遇到占用不要重放。

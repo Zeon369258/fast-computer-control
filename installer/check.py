@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory() as td:
  wire=''.join(json.dumps(dict(jsonrpc='2.0',method=m,params=p,**({} if i==1 else {'id':i})))+'\n' for i,(m,p) in enumerate(req))
  r=subprocess.run([spec['command'],*spec['args']],env=env,input=wire.encode(),stdout=subprocess.PIPE,check=True,timeout=40)
  results=[json.loads(l)['result'] for l in r.stdout.splitlines()]
- assert len(results[1]['tools'])==4 and '0.6.4' in str(results[2])
+ assert len(results[1]['tools'])==4 and '0.6.7' in str(results[2])
  print("STDIO handshake + 4 tools + status PASS",flush=True)
  assert Path(spec['command']).resolve().is_relative_to(t.resolve())
  subprocess.run([spec['command'],'-m','pip','uninstall','-y','comtypes'],env=env,check=True)

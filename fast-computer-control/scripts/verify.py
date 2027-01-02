@@ -30,11 +30,17 @@ def run(full=False):
                 return None if fail else json.loads(x)
             status=dict(kind='status')
             start=go(status)[0]
-            check(start['version']=='0.6.4','version')
+            check(start['version']=='0.6.7','version')
             check(go(dict(kind='capabilities'))[0]['trace']['outcome']=='ok','trace')
             go(dict(kind='windows',op='click',target='Unknown'),fail=True)
             go(dict(kind='web',url='http://localhost/admin'),fail=True)
             check(len(c.tools)==4,'tools')
+            check(go(dict(kind='catalog',app='企微'))[0]['app']=='wecom','app catalog')
+            check(go(dict(kind='chrome',app='小红书'))[0]['bind']=='siteScope','site mapping')
+            go(dict(kind='chrome',app='notepad'),fail=True)
+            go(dict(kind='capture',sources=[],armed=False),fail=True)
+            row=['001','2026-12-01','JPY',50]
+            check(go(dict(kind='reconcile',left=[row],right=[row]))[0]['counts']['equal']==1,'comparison')
             host=go(dict(kind='chrome'))[0]
             check(host['version']==start['version'] and host['module']==(base/'chrome.mjs').as_uri() and not host['executed'] and host['learning']=='local verified route medians' and
                   host['trace']['outcome']=='not_executed','chrome host boundary')

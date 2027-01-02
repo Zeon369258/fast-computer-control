@@ -8,7 +8,9 @@ import win32gui as gui,win32process as wp
 from native import guard,require
 def window_counts(kinds):
     from office import image
-    names={'wechat':{'weixin.exe','wechat.exe'},'wecom':{'wxwork.exe'},'todesk':{'todesk.exe'}}
+    from catalog import alias, EXES as names
+    original=list(kinds)
+    kinds=[alias(k) for k in original]
     require(all(kind in names for kind in kinds),'app')
     counts=dict.fromkeys(kinds,0)
     lookup={exe:kind for kind in kinds for exe in names[kind]}
@@ -23,7 +25,7 @@ def window_counts(kinds):
             except (OSError,ValueError):pass
         return True
     gui.EnumWindows(inspect,None)
-    return {k:dict(app=k,visible_windows=n,mode='metadata-only') for k,n in counts.items()}
+    return {k:dict(app=alias(k),visible_windows=counts[alias(k)],mode='metadata-only') for k in original}
 
 def window_inventory(kind):
     return window_counts([kind])[kind]
