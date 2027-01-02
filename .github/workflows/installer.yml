@@ -30,7 +30,7 @@ jobs:
       - name: Check bootstrap, repair and MCP in isolation
         # Use a canonical, non-aliased temporary path for older tagged tests too.
         run: |
-          $sandbox = Join-Path $env:GITHUB_WORKSPACE "installer-fixture-$env:GITHUB_RUN_ID"
+          $sandbox = Join-Path $env:RUNNER_TEMP "fcc"
           New-Item -ItemType Directory -Path $sandbox -ErrorAction Stop | Out-Null
           $env:TMP = $sandbox
           $env:TEMP = $sandbox
