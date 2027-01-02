@@ -1,5 +1,30 @@
 # 从一次操作到重复任务
 
+## Windows 工作流 0.8.0
+
+以下每行都是 auto 的参数。示例需要本机 WPS，使用金额最小单位，结果差额依次为 0 分、700 分。用户说“练习对账”时用固定 scope 练习对账，实务用本机独立的账号别名与业务名组合。
+
+~~~json
+{"jobs":[{"kind":"workflow","scope":"练习对账","steps":[{"kind":"ledger","left":[["A",1000,null],["B",2000,null]],"right":[["C",21000,3000]],"currency":"USD","base":"CNY","rate":"7"},{"kind":"ledger_sheet","armed":true,"export":false}]}]}
+{"jobs":[{"kind":"workflow","op":"recall","scope":"练习对账"}]}
+{"jobs":[{"kind":"workflow","op":"reuse","scope":"练习对账","recipe":"替换为上一步唯一匹配的编号","inputs":[{"left":[["A",1000,null],["B",2100,null]],"right":[["C",21000,3100]],"currency":"USD","base":"CNY","rate":"7"},{"armed":true,"export":false}]}]}
+~~~
+
+同一 scope 和步骤结构也可重新传完整 steps。memory.phase 为 learn 或 reuse，memory.ms 为本次各步毫秒数。只在全批成功后写入当前用户 CODEX_HOME/fcc-routines。只读路径先核验结果一致，随后按近五个成功样本中位数选用。变慢时重新比较。记录只供排序和恢复步骤，不赋予授权。inputs 逐步传新参数，禁止传入 kind、app 或 op 覆盖步骤。支持 ledger、reconcile、只读 app、approvals 和末步 wps、workbook、ledger_sheet。ledger_sheet 只接前一步 ledger，在 WPS 写入本次汇总。导出需要已授权 FCC_EXPORT_DIR。不同账号与任务不得共享 scope。
+
+### 飞书中文付款申请
+
+只读取本机已授权应用。先按 APPS.md 核对 exe、read、搜索按钮并取得本人前台许可。在本机 fcc-apps.json 的 feishu 对象中添加 approval_workflows 数组，每条包含实际 tenant、title、query、terms 四个字段。下面是虚构示例，禁止把实际配置放进公共仓库。
+
+~~~json
+{"jobs":[{"kind":"workflow","scope":"demo-team-payments","steps":[{"kind":"approvals","tenant":"示例公司","title":"付款申请（示例部门）","query":"项目甲","terms":["服务费"],"count":2,"armed":true,"foreground":true}]}]}
+~~~
+
+只支持此布局的人民币付款详情。每次先核实头像菜单中的组织，必须与本机配置和本轮请求一致。不会自动切换组织。count 是这次核实的应读数量，变动先复查。现有等值查询可刷新，其他输入保留。先核实已加载的搜索卡片，必要时展开审批搜索更多，再按部门、编号、金额和事由核对每张详情。附件仅提取名称，可能有未加载的记录，不能由此确认付款。暂停让路仅在同一目标窗口恢复，已提交给应用的动作不能撤销。授权不符、结果变化、Esc 或输入焦点变化即停，不重放。无前台授权时不要传此步骤。
+
+## Chrome 工作流
+
+
 同一任务在同一授权范围内使用一个 workflow 对象。按动作、目标应用、页面布局、账号与结果校验方式分组，输入值作为参数。范围变了重新绑定。首次执行记录分段耗时，第二项开始前暂停派发，检查环境、可用路线和上次结果。每个新项目最多执行一条写入路径。多个等价且已批准的实现各取得样本后，按最近五个成功样本的中位数逐步选路。异常变慢会进入重新评估。没有为速度重放已执行写入。多路线的已核验时间可跨会话复用，受下方记忆范围限制。
 
 ## 构建工作流
@@ -57,6 +82,6 @@ const report = await flow.next(item,{id:workId,scope,approved:true});
 
 在解压目录运行 node learning-check.mjs。它在临时用户目录启动独立进程，用可控耗时测试首次发现、跨进程选择、校验失败、过期和损坏恢复，不能当作真实业务跑分。
 
-## 0.7.0 图库路径
+## 0.8.0 图库路径
 
 自动选图默认请求临时绘制。若标签已有录屏或不允许该请求，给 pickerWorkflow 传 position:false。新路径会先确认滚动区域，符合条件时仅选择 renderWheel。通用工作流仍在等价的已授权路线间试用和学习。node picker-check.mjs 可独立检查定位失败、遮挡、重复点击保护和停止绘制等场景。

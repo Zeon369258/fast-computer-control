@@ -22,6 +22,19 @@ class Ring:
         self.failure=None
         self.worker=threading.Thread(target=self.display,daemon=True)
 
+        self.pauses=0
+
+    def yield_to_user(self,hwnd):
+        checkpoint()
+        paused=False
+        while (api.GetTickCount()-api.GetLastInputInfo())%2**32<600:
+            if not paused:self.pauses+=1
+            paused=True
+            self.cancel.wait(.04)
+            checkpoint()
+        if hwnd and g.GetForegroundWindow()!=hwnd:
+            raise Cancelled('FCC focus changed. Check the target before resuming.')
+
     def paint(self,h,msg,w,l):
         if msg==c.WM_HOTKEY:
             self.cancel.set()

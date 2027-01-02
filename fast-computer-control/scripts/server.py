@@ -67,6 +67,9 @@ def perform(job):
         from background import stop
         return stop('foreground_disabled')
     if kind=='wechat':job={k:v for k,v in job.items() if k!='foreground'}
+    if kind=='workflow':
+        from routine import workflow
+        return workflow(job,perform)
     if kind=='ledger':
         from ledger import ledger
         return ledger(job)
@@ -88,8 +91,8 @@ def perform(job):
     if kind=='capabilities':
         from apps import policy
         from native import pid
-        return dict(version='0.7.0',enabled=sorted(set(os.getenv('FCC_ENABLE','').split(',')) & {'wechat','inventory','inspect','office_online','remote_view','remote_scroll','remote_check'}),
-                    apps=sorted(policy()),handoff=['capture','reconcile','ledger','workbook'],app_ops=['messages','initiated','handled','pending','instance','sessions','scratch','workbook','adapt','restore','open_search','query','cards','more_results','position','scroll','survey','field','search','locate','match','read','tabs','tab'],chrome='existing_tab_host_required',windows_bound=pid>0,web_configured=bool(os.getenv('FCC_SITES') or os.getenv('FCC_PUBLIC_ORIGIN')),wps='requires WPS ET')
+        return dict(version='0.8.0',enabled=sorted(set(os.getenv('FCC_ENABLE','').split(',')) & {'wechat','inventory','inspect','office_online','remote_view','remote_scroll','remote_check'}),
+                    apps=sorted(policy()),handoff=['workflow','capture','reconcile','ledger','workbook'],app_ops=['messages','initiated','handled','pending','instance','sessions','scratch','workbook','adapt','restore','open_search','query','cards','more_results','position','scroll','survey','field','search','locate','match','read','tabs','tab'],chrome='existing_tab_host_required',windows_bound=pid>0,web_configured=bool(os.getenv('FCC_SITES') or os.getenv('FCC_PUBLIC_ORIGIN')),wps='requires WPS ET')
     if kind=='chrome':
         # Only the authorized browser host has a tab. Do not fake execution.
         from pathlib import Path
@@ -102,7 +105,7 @@ def perform(job):
             site={'app':key,'hosts':CATALOG[key]['hosts'],'bind':'siteScope'}
         driver=Path(__file__).with_name('chrome.mjs')
         require(all(driver.with_name(n).is_file() for n in ('catalog.json','sites.mjs','chrome.mjs','history.mjs','workflow.mjs','reports.mjs')),'missing driver')
-        return dict(version='0.7.0',route='chrome_host',executed=False,
+        return dict(version='0.8.0',route='chrome_host',executed=False,
                     module=driver.as_uri(),repeat='workflow / pickerWorkflow',learning='local verified route medians',requires='existing Chrome tab + documented browser host',
                     **site,operations=['siteScope','readSite','count','read','wait','assert','click','hover','scroll','fill','select','pick','dismiss','upload','workflow','readPages'])
     if kind=='windows':
@@ -128,7 +131,7 @@ def perform(job):
         if job.get('export') is True: result['file']=sheet.export()
         return result
     if kind=='status':
-        return dict(pid=os.getpid(),browser=bool(browser),wps=bool(sheet),version='0.7.0')
+        return dict(pid=os.getpid(),browser=bool(browser),wps=bool(sheet),version='0.8.0')
     if kind in ("wechat","inventory","remote_view","remote_scroll","remote_check","office_online","inspect"):
         require(kind in os.getenv("FCC_ENABLE","").split(","),"adapter disabled")
     if kind in ('web','site','inventory','wechat','remote_check','remote_view','remote_scroll'):
@@ -141,7 +144,7 @@ O={'type':'object'}
 A={'type':'array','items':O}
 def tool(name,desc,props,required):
     return dict(name=name,description=desc,inputSchema=dict(type='object',properties=props,required=required,additionalProperties=False))
-tools=[tool('auto','Default background routing. Empty unfiltered Feishu searches can use an authorized client search with an orange indicator and Esc stop. foreground=false forces API only. Client matches are candidates only. Feishu app op messages, initiated, handled or pending + query, instance + code use user API. WPS scratch + rows uses COM. Excel/Word/PowerPoint sessions: execute returned host MCP tool before reporting success. Never enable foreground without permission. catalog + app for desktop/social routes. app adapt discovers live controls. Feishu cards reads a verified search; ledger compares amounts and workbook verifies WPS sheets. app survey counts controls, field and search require allowed IDs. capture + armed + sources reads pinned labels into WPS scratch. reconcile compares supplied left/right rows [key, ISO date, currency, integer minor units]. For Windows apps including Feishu (飞书) use kind=app + app + op=adapt, then match or read with terms, window and pid. Use tabs to check allowed tabs before tab. Only configured apps. For existing Chrome, use kind=chrome first: returns a host module, not execution. Use the Skill to run that module on a verified live tab, including authenticated pickers and approved uploads. Never report a binding as success. Use jobs with kind=office_online + machine (ToDesk status), inspect + app (catalog executable window count), wps + rows (scratch readback), web + url (approved title/H1 and optional links), windows + target + op (bound EDIT), capabilities (configuration). query=Weixin local search only, sku=visible ERP inventory, path=configured public site, compare=true for reversible speed tests. remote_check requires an armed WPS test window and machine. Infer route from rows (WPS), fields (local test form), actions (pinned EDIT) or explicit kind. Desktop accepts before, value and optional source, events or click. Reuses one session. No external submissions.',{'jobs':{'type':'array','minItems':1,'maxItems':64,'items':{'type':'object','properties':{'kind':{'enum':['status','capabilities','catalog','capture','reconcile','ledger','workbook','app','chrome','windows','web','desktop','form','wps','inspect','office_online','sku','site','inventory','wechat','remote_check','remote_view','remote_scroll']},'url':S,'links':{'type':'boolean'},'op':S,'workspace':S,'warehouse':{'type':'integer'},'foreground':{'type':'boolean'},'since':S,'until':S,'code':S,'cursor':S,'point':{'type':'array','items':{'type':'integer'}},'end':{'type':'array','items':{'type':'integer'}},'key':S,'before':S,'value':S,'query':S,'sku':S,'summary':{'type':'boolean'},'path':S,'click':{'type':'boolean'},'compare':{'type':'boolean'},'machine':S,'token':S,'direction':{'enum':['up','down']},'armed':{'type':'boolean'},'app':S,'group':S,'control_id':S,'currency':S,'base':S,'rate':S,'sheets':A,'sources':A,'left':{'type':'array','items':{'type':'array'}},'right':{'type':'array','items':{'type':'array'}},'window':{'type':'integer'},'pid':{'type':'integer'},'terms':{'type':'array','items':S},'export':{'type':'boolean'},'target':S,'control':{'type':'integer'},'actions':A,'fields':O,'check_button':S,'expected':S,'rows':{'type':'array','items':{'type':'array'}}}}}},['jobs']),
+tools=[tool('auto','Use kind=workflow + stable local scope + steps for repeatable verified business jobs. Include fresh inputs every run. See WORKFLOW.md. Default background routing. Empty unfiltered Feishu searches can use an authorized client search with an orange indicator and Esc stop. foreground=false forces API only. Client matches are candidates only. Feishu app op messages, initiated, handled or pending + query, instance + code use user API. WPS scratch + rows uses COM. Excel/Word/PowerPoint sessions: execute returned host MCP tool before reporting success. Never enable foreground without permission. catalog + app for desktop/social routes. app adapt discovers live controls. Feishu cards reads a verified search; ledger compares amounts and workbook verifies WPS sheets. app survey counts controls, field and search require allowed IDs. capture + armed + sources reads pinned labels into WPS scratch. reconcile compares supplied left/right rows [key, ISO date, currency, integer minor units]. For Windows apps including Feishu (飞书) use kind=app + app + op=adapt, then match or read with terms, window and pid. Use tabs to check allowed tabs before tab. Only configured apps. For existing Chrome, use kind=chrome first: returns a host module, not execution. Use the Skill to run that module on a verified live tab, including authenticated pickers and approved uploads. Never report a binding as success. Use jobs with kind=office_online + machine (ToDesk status), inspect + app (catalog executable window count), wps + rows (scratch readback), web + url (approved title/H1 and optional links), windows + target + op (bound EDIT), capabilities (configuration). query=Weixin local search only, sku=visible ERP inventory, path=configured public site, compare=true for reversible speed tests. remote_check requires an armed WPS test window and machine. Infer route from rows (WPS), fields (local test form), actions (pinned EDIT) or explicit kind. Desktop accepts before, value and optional source, events or click. Reuses one session. No external submissions.',{'jobs':{'type':'array','minItems':1,'maxItems':64,'items':{'type':'object','properties':{'kind':{'enum':['workflow','status','capabilities','catalog','capture','reconcile','ledger','workbook','app','chrome','windows','web','desktop','form','wps','inspect','office_online','sku','site','inventory','wechat','remote_check','remote_view','remote_scroll']},'url':S,'links':{'type':'boolean'},'op':S,'scope':S,'steps':A,'inputs':A,'recipe':S,'workspace':S,'warehouse':{'type':'integer'},'foreground':{'type':'boolean'},'since':S,'until':S,'code':S,'cursor':S,'point':{'type':'array','items':{'type':'integer'}},'end':{'type':'array','items':{'type':'integer'}},'key':S,'before':S,'value':S,'query':S,'sku':S,'summary':{'type':'boolean'},'path':S,'click':{'type':'boolean'},'compare':{'type':'boolean'},'machine':S,'token':S,'direction':{'enum':['up','down']},'armed':{'type':'boolean'},'app':S,'group':S,'control_id':S,'currency':S,'base':S,'rate':S,'sheets':A,'sources':A,'left':{'type':'array','items':{'type':'array'}},'right':{'type':'array','items':{'type':'array'}},'window':{'type':'integer'},'pid':{'type':'integer'},'terms':{'type':'array','items':S},'export':{'type':'boolean'},'target':S,'control':{'type':'integer'},'actions':A,'fields':O,'check_button':S,'expected':S,'rows':{'type':'array','items':{'type':'array'}}}}}},['jobs']),
 tool('open_local','Open the preconfigured local test page.',{},[]),
 tool('form','Fill empty local text fields, check and verify reset.',{'fields':O,'check_button':S,'expected':S},['fields','check_button','expected']),
 tool('edit_batch','Guarded Win32 EDIT copy/write/input. Steps require op, before and value.',{'actions':A,'control':{'type':'integer'},'target':S},['actions','target'])]
@@ -178,6 +181,17 @@ def needs_indicator(job):
             (kind=='windows' and job.get('op')!='locate') or (not kind and 'actions' in job))
 
 def auto(jobs):
+    # Consecutive authorized actions on one pinned app share one orange border.
+    if isinstance(jobs,list) and 1<len(jobs)<=64 and all(isinstance(j,dict) and j.get('kind','app')=='app'
+            and j.get('foreground') is True and j.get('window') and j.get('pid')
+            and needs_indicator(dict(j,kind='app')) for j in jobs):
+        require(len({(j['app'],j['window'],j['pid']) for j in jobs})==1,'different targets')
+        from indicator import takeover
+        with takeover() as ring:
+            return batch(jobs,ring)
+    return batch(jobs)
+
+def batch(jobs,ring=None):
     require(isinstance(jobs,list) and 0<len(jobs)<=64,'batch size')
     require(len(jobs)==1 or not any(isinstance(j,dict) and j.get('kind')=='chrome' for j in jobs),'bind separately')
     jobs=[dict(j,kind='app') if isinstance(j,dict) and 'app' in j and 'kind' not in j else j for j in jobs]
@@ -209,7 +223,10 @@ def auto(jobs):
                 result=windows.pop(job['app'])
                 trace['route']='EnumWindows'
             else:
-                if needs_indicator(job):
+                if ring is not None:
+                    ring.yield_to_user(job['window'])
+                    result=perform(job)
+                elif needs_indicator(job):
                     from indicator import takeover
                     with takeover():result=perform(job)
                 else:result=perform(job)
@@ -245,7 +262,7 @@ def dispatch(m):
     p=m.get('params',{})
     if method=='initialize':
         ver=p.get('protocolVersion')
-        return dict(protocolVersion=ver if ver in ('2024-11-05','2025-03-26','2025-06-18','2025-11-25') else '2025-11-25',capabilities={'tools':{}},serverInfo={'name':'fast-computer-control','version':'0.7.0'})
+        return dict(protocolVersion=ver if ver in ('2024-11-05','2025-03-26','2025-06-18','2025-11-25') else '2025-11-25',capabilities={'tools':{}},serverInfo={'name':'fast-computer-control','version':'0.8.0'})
     if method=='ping': return {}
     if method=='tools/list': return dict(tools=tools)
     if method!='tools/call': raise KeyError()

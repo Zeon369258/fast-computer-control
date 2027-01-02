@@ -6,7 +6,7 @@ import {scope,run,point,pick,upload,version} from './fast-computer-control/scrip
 const url='https://example.org/';
 const tab={id:'1',url:async()=>url};
 const pin=scope(tab,url);
-assert.equal(version,'0.7.0');
+assert.equal(version,'0.8.0');
 for (const bad of ['file:///tmp','http://example.org','https://a:b@example.org'])
   assert.throws(()=>scope(tab,bad));
 for(const steps of [[],[{op:'click',css:'#x',post:{css:'#y'}}],

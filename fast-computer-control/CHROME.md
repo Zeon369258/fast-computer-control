@@ -27,7 +27,7 @@ const receipt = await fcc.run(tab, pin, [
 
 重复动作优先使用 [workflow](WORKFLOW.md)。跨应用不通过页面脚本取凭据，步骤间继续检验目标。
 
-## 0.7.0 图片选择
+## 0.8.0 图片选择
 
 自动方式适用于获准独占的 Chrome 标签。默认省略 position，keepOpen:true 且宿主有开发接口时，FCC 在定位前发送 Page.startScreencast，请求合成器持续绘制。参数为 1×1 像素、质量 0、每 1000000 帧取一帧。FCC 不读帧事件，不保存或上传画面。开始成功后在 finally 中发送 Page.stopScreencast，计入耗时。宿主和浏览器仍负责处理协议请求。已有其他录屏或不能使用此接口时，务必设置 position:false。连接中断或清理失败时须先核对该标签的调试状态和实际选中结果，不可重放。
 
@@ -35,9 +35,9 @@ const receipt = await fcc.run(tab, pin, [
 
 无法识别滚动范围时，仍可按布局选择临时展开或常规定位器。position:'expand' 请求旧展开方案，条件不满足时走常规定位器。position:false 只用常规定位器。position:true 保留旧滚轮和常规定位器的学习选路。三种显式设置均不启动绘制请求。遇到验证、异常遮挡、目标丢失或不确定结果时停止，禁止自动改路重放。
 
-stages 的 wake、target、plan、click、checked、parent、stop 分别对应启动、定位、选路、滚动与点击、勾选、主图、清理。renderWheel 的 frame、wheel、settle、hit、down、up 是 click 内部分段，不重复相加。总耗时以工作流的 pick 步骤为准，包含宿主与计时记录开销。测试边界和失败样本见[版本记录](https://github.com/Zeon369258/fast-computer-control/blob/v0.7.0/CHANGELOG.md)。
+stages 的 wake、target、plan、click、checked、parent、stop 分别对应启动、定位、选路、滚动与点击、勾选、主图、清理。renderWheel 的 frame、wheel、settle、hit、down、up 是 click 内部分段，不重复相加。总耗时以工作流的 pick 步骤为准，包含宿主与计时记录开销。测试边界和失败样本见[版本记录](https://github.com/Zeon369258/fast-computer-control/blob/v0.8.0/CHANGELOG.md)。
 
-## Report helpers (0.7.0)
+## Report helpers (0.8.0)
 Use readPages(tab,pin,{total,size,guard,read,advance,verify,key,commit}) for authorized, read-only pagination. guard checks account and filters. read returns {page,total,rows,busy}. advance clicks next once. verify must compare subtotals or an equivalent invariant. key returns a unique nonempty string. Persist only checked pages in commit. By default return after a verified page at 120 seconds or 10000 pages. Check complete before reporting success. Set chunkMs and maxPages below the host deadline with room for a slow page. Use continueFromPrevious:true only if the last committed page is still displayed. Its keys and subtotal are checked again before advancing. Resume with first and previousKeys after rechecking the current page. The caller owns the checkpoint and should discard it on scope changes. Logs contain milliseconds and counts only.
 
 For an authorized report download, identify the precise Chrome window handle, an existing private local directory and a unique trusted filename prefix. Check for prior dialogs before triggering. Run the installed Python with scripts/download.py OWNER DIRECTORY PREFIX --approved only for that export. Default XLSX. For CSV append --extension csv --expected-rows N using the displayed data count (one header excluded), optionally --encoding gb18030 instead of utf-8-sig. Prefer full export over paging when available. Start the receiver just before the final click, listen for the browser download event before clicking, and allow both to finish independently. A browser timeout can leave a native dialog open. Inspect the dialog and destination before any further action. Require both the expected schema and business totals before use. Treat formula-like CSV fields as untrusted text when writing a workbook. A matching standard Save As is handled once. Existing names, wrong windows, unfamiliar dialogs, missing confirmation or timeout require inspection. Check business totals separately. Never bypass a blocked download.
