@@ -2,7 +2,7 @@
 // Fast Computer Control | Copyright (C) 2026 Zeon369258
 // https://github.com/Zeon369258/fast-computer-control | See NOTICE (GPL 7b)
 // Loaded in the browser host, never by the website. No listener or stored login.
-export const version = '0.6.3';
+export const version = '0.6.4';
 const requireOK = (ok, why) => { if (!ok) throw Error('FCC: '+why); };
 const pins = new WeakSet();
 const busy = new Set();
@@ -171,7 +171,8 @@ function validate(steps,allowChanges){
     if(['fill','select'].includes(s.op))requireOK(string(s.before)&&string(s.value),'before/value required');
   }
 }
-export async function run(tab,pin,steps,{allowChanges=false,timeout=4500}={}){
+export async function run(...args){return withTab(args[0]?.id,()=>locked_run(...args))}
+async function locked_run(tab,pin,steps,{allowChanges=false,timeout=4500}={}){
   requireOK(pins.has(pin)&&String(tab.id)===pin.tabId,'unbound tab');
   requireOK(!busy.has(tab.id)&&!stopped.has(pin)&&!used.has(steps),'busy, stopped or already used');
   requireOK(Number.isInteger(timeout)&&timeout>=100&&timeout<=15000,'timeout');
@@ -228,7 +229,8 @@ async function hostAction(tab,pin,fn) {
 
 // Match an exact visible image from an already authorized picker, including
 // when several other thumbnails have the same label. Verify in the parent.
-export async function pick(tab,pin,{frame,css,src,after,allowChanges=false,position=undefined}) {
+export async function pick(...args){return withTab(args[0]?.id,()=>locked_pick(...args))}
+async function locked_pick(tab,pin,{frame,css,src,after,allowChanges=false,position=undefined}) {
   requireOK(allowChanges===true && typeof css==='string' && css.length<=512 && /(?:^|[ >])img$/.test(css) && !/[,\\]|>>/.test(css) &&
     typeof src==='string' && /^https:\/\//.test(src) && !/["\\\r\n]/.test(src) &&
     typeof after?.css==='string' && after.css.length<=512 && typeof after.src==='string','picker scope');
@@ -350,7 +352,8 @@ export async function pick(tab,pin,{frame,css,src,after,allowChanges=false,posit
 
 // Browser-only movement and left click for controls which require hit testing.
 // No OS driver, window activation, clipboard or desktop input.
-export async function point(tab,pin,{css,op,post,allowChanges=false}) {
+export async function point(...args){return withTab(args[0]?.id,()=>locked_point(...args))}
+async function locked_point(tab,pin,{css,op,post,allowChanges=false}) {
   requireOK(allowChanges===true && ['hover','click'].includes(op) && post && Object.keys(post).length===1 && typeof post.css==='string','point scope');
   validate([{op,css,post}],true);
   return hostAction(tab,pin,async()=>{
@@ -377,7 +380,8 @@ export async function point(tab,pin,{css,op,post,allowChanges=false}) {
 
 // Explicit user-approved files only. The existing browser chooser never opens
 // a desktop dialog. Selection may start an upload; never retry after an error.
-export async function upload(tab,pin,{button,files,after,approved=false,frame}) {
+export async function upload(...args){return withTab(args[0]?.id,()=>locked_upload(...args))}
+async function locked_upload(tab,pin,{button,files,after,approved=false,frame}) {
   requireOK(approved===true && typeof button==='string' && button.length<=512 &&
     typeof after==='string' && after.length<=512 && Array.isArray(files) &&
     files.length>=1 && files.length<=20 && files.every(f=>typeof f==='string' &&
@@ -402,7 +406,8 @@ export async function upload(tab,pin,{button,files,after,approved=false,frame}) 
 
 // A visible non-interactive anchor closes the already verified picker.
 // Recompute after every layout shift. Never click through an overlay.
-export async function dismiss(tab,pin,{anchor,frame,allowChanges=false}){
+export async function dismiss(...args){return withTab(args[0]?.id,()=>locked_dismiss(...args))}
+async function locked_dismiss(tab,pin,{anchor,frame,allowChanges=false}){
   requireOK(allowChanges===true && anchor?.text?.trim() && typeof anchor.css==='string','dismiss scope');
   return hostAction(tab,pin,async()=>{
     await frameTarget(tab,frame);
@@ -522,7 +527,7 @@ import {history as routeHistory} from './history.mjs';
 async function frameLayout(tab,pin,frame,metrics){
   const cdp=await tab.capabilities.get('cdp');
   const {frameTree}=await cdp.send('Page.getFrameTree',{});
-  const {executionContextId:contextId}=await cdp.send('Page.createIsolatedWorld',{frameId:frameTree.frame.id,worldName:'FCC 0.6.3 picker'});
+  const {executionContextId:contextId}=await cdp.send('Page.createIsolatedWorld',{frameId:frameTree.frame.id,worldName:'FCC 0.6.4 picker'});
   const invoke=async(fn,args)=>{
     const r=await cdp.send('Runtime.evaluate',{contextId,returnByValue:true,
       awaitPromise:true,expression:'('+fn.toString()+')('+JSON.stringify(args)+')'});
@@ -661,3 +666,16 @@ async function renderWheel(tab,pin,frame,image,info,cdp,times){
   Object.assign(times,{frame:wheel-start,wheel:sent-wheel,settle:settled-sent,hit:hit-settled,
     down:down-hit,up:performance.now()-down});
 }
+import {collect} from './reports.mjs';
+export async function readPages(...args){return withTab(args[0]?.id,()=>locked_readPages(...args))}
+async function locked_readPages(tab,pin,options){
+  requireOK(pins.has(pin)&&String(tab.id)===pin.tabId&&!busy.has(tab.id)&&!stopped.has(pin),'check binding');
+  busy.add(tab.id);
+  try {
+    return await collect({...options,check:async()=>String(tab.id)===pin.tabId&&
+      await tab.url()===pin.href&&await options.guard()===true});
+  }catch(e){stopped.add(pin);throw e}
+  finally{busy.delete(tab.id)}
+}
+
+import {withTab} from './control.mjs';

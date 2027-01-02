@@ -15,6 +15,6 @@
 
 ## 构建与验收
 
-在 Windows 仓库根目录执行 python installer/build.py v0.6.3，再执行 python installer/check.py。版本号必须与 install.py 一致。检查脚本使用临时目录和最小 PATH，联网验证自动下载、独立 MCP 握手、模拟配置合并、补齐依赖与 Codex 安装。构建产物 FCC-Setup.exe 在后续发布时也以 FCC-Install.exe 名称提供。原 v0.6.3 的 FCC-Setup.exe 是旧版，请选 FCC-Install.exe。
+在 Windows 仓库根目录执行 python installer/build.py v0.6.4，再执行 python installer/check.py。版本号必须与 install.py 一致。检查脚本使用临时目录和最小 PATH，联网验证自动下载、独立 MCP 握手、模拟配置合并、补齐依赖与 Codex 安装。构建产物 FCC-Setup.exe 在后续发布时也以 FCC-Install.exe 名称提供。原 v0.6.4 的 FCC-Setup.exe 是旧版，请选 FCC-Install.exe。
 
 无人值守参数 --install 安装 Codex，--mcp 安装独立服务并生成配置，--claude 另合并 Claude Desktop 配置。--plan 和 --check 仅检查 Codex，不会引导下载 Python。

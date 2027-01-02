@@ -3,7 +3,7 @@ name: fast-computer-control
 description: Windows 电脑和浏览器操控首选。单次或重复均触发，包括复用已登录 Chrome、网页填表、素材库选图、授权上传、查看设备在线、检查程序窗口、查网页标题和链接、WPS 表格、微信搜索、聚水潭库存、ToDesk、点击输入和滚动。用户无需点名工具。
 ---
 
-# Fast Computer Control V0.6.3
+# Fast Computer Control V0.6.4
 
 公开版默认关闭微信、聚水潭、ToDesk 与窗口枚举。仅在用户授权后在服务环境 FCC_ENABLE 中逐个列出要启用的 kind。已配置的操作直接调用 auto，无需查找 README。设备状态用 office_online 加 machine，窗口统计用 inspect 加 app，官网用 web 加 url，临时表格用 wps 加 rows。不得自动扩权。署名和许可见随附 NOTICE、LICENSE。
 
@@ -37,7 +37,7 @@ description: Windows 电脑和浏览器操控首选。单次或重复均触发�
 独立运行 scripts/verify.py 做安全冒烟测试。附加 --full 时还会验证 WPS 临时导出。scripts/measure.py 在交互桌面显示两个测试窗口并短暂控制鼠标，须先确认用户要实测，保持前台空闲。scripts/check_office.py 仅用隔离 WPS 验证复用。依赖为 64 位 Python 3.11、requirements.txt、Chrome 和对应桌面软件。
 
 
-## V0.6.3 业务操作与选路
+## V0.6.4 业务操作与选路
 
 每个示例对象均为 auto 的 jobs 数组中的一项。首次用已授权的可逆测试比较时传 compare 为 true。微信与官网分别计时，只对等价结果选择当前连接内中位耗时较低的方式。未测量的首次调用用默认路径。点击、真实键鼠、可见数据和实时 API 语义不同，不能相互替换。失败时核实状态后再选路，不自动重放。
 
@@ -53,3 +53,5 @@ description: Windows 电脑和浏览器操控首选。单次或重复均触发�
 - 多站点只读核验传 {"kind":"web","url":"https://example.org/","links":true}，使用 FCC_SITES 中逐站列明的路径，只列获准页面的链接。旧的 site 仍支持 path，指定 url 时核对来源。HTTPS 连接超时或中断才允许用 Playwright 读取同一公开页一次。禁止对点击、写入、身份或页面不符做自动回退。
 - 标准 EDIT 可传 {"kind":"windows","target":"FCC Target","control":101,"op":"locate"}。其它 op 要求前台、armed 为 true 和精确 before。click、drag 使用控件内像素 point 和可选 end，scroll 使用 direction，shortcut 仅支持 Ctrl+A、Home、End。input 要求空框和 value。定向消息不是真实鼠标。检查返回的选区及滚动位置，操作效果不明先停。
 - auto 结果附 trace，记录路径、耗时和回退原因。默认不写日志。设置 FCC_LOG_DIR 可将不含正文的执行记录追加到本机专用目录。
+
+导出文件先检查系统另存为及文件完整性。按 CHROME.md 使用 download.py 和 readPages。遇到占用不要重放。

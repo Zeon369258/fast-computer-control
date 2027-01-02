@@ -30,7 +30,8 @@ export function workflow({guard,steps,scope,profile,adapters={},clock=()=>perfor
   });
   let count=0,busy=false,stopped=false,slow=false;
   const seen=new Set();
-  async function next(item,permit){
+  async function next(item,permit){return withTab(scope.tabId,()=>controlled(item,permit))}
+  async function controlled(item,permit){
     ensure(!busy&&!stopped&&permit?.scope===scope&&permit.approved===true&&
       typeof permit.id==='string'&&permit.id&&!seen.has(permit.id),'scope, duplicate or stopped');
     seen.add(permit.id);
@@ -103,3 +104,5 @@ export function workflow({guard,steps,scope,profile,adapters={},clock=()=>perfor
     return all;
   }});
 }
+
+import {withTab} from './control.mjs';

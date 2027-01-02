@@ -30,7 +30,7 @@ def run(full=False):
                 return None if fail else json.loads(x)
             status=dict(kind='status')
             start=go(status)[0]
-            check(start['version']=='0.6.3','version')
+            check(start['version']=='0.6.4','version')
             check(go(dict(kind='capabilities'))[0]['trace']['outcome']=='ok','trace')
             go(dict(kind='windows',op='click',target='Unknown'),fail=True)
             go(dict(kind='web',url='http://localhost/admin'),fail=True)
