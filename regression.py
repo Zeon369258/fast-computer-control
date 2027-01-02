@@ -142,3 +142,31 @@ for invalid in [0,True,1.1,-3]:
     except ValueError:pass
     else:raise AssertionError('bad amount accepted')
 print('ledger grouping, overlap, ambiguity, rounding and limits passed')
+
+import background as bg
+def first(**job):
+    return json.loads(server.auto([job]))[0]
+assert first(app='feishu',query='sample')['reason']=='choose_search_scope'
+for op in bg.INTERACTIVE:
+    assert first(app='feishu',op=op,armed=True)['reason']=='foreground_disabled'
+assert first(app='excel',op='sessions')['executed'] is False
+assert first(app='jst',op='lookup',sku='sample',warehouse=0)['arguments']['warehouse']==0
+assert first(app='notion',op='search',workspace='test',query='sample')['tool'].endswith('notion_search')
+job=dict(app='feishu',op='messages',query='sample')
+auth=dict(brand='feishu',identities=dict(user=dict(available=True,tokenStatus='valid',scope='search:message')))
+with m.patch.object(bg,'cli_path',return_value=None):
+    assert first(**job)['reason']=='api_missing'
+with m.patch.object(bg,'cli_path',return_value='test'),m.patch.object(bg,'invoke') as call:
+    call.side_effect=[auth,dict(ok=True,identity='user',data=dict(messages=[]))]
+    assert first(**job)['data']==dict(messages=[]) and call.call_count==2
+    call.side_effect=[auth,dict(ok=True,identity='bot',data=dict(messages=[]))]
+    assert not first(**job)['executed']
+    call.side_effect=[auth]
+    assert first(**dict(job,op='pending'))['reason']=='check_user_and_scope'
+    call.side_effect=[auth,TimeoutError()]
+    assert len(json.loads(server.auto([job,job])))==1
+    for extra in [dict(query='--help'),dict(unknown='cmd'),dict(since='2026-01-01',until='2026-01-02')]:
+        try:first(**dict(job,**extra))
+        except RuntimeError:pass
+        else:raise AssertionError('invalid filter')
+print('Background API, host MCP, identity and no foreground PASS')

@@ -92,7 +92,7 @@ def run(job):
                         ('query',search_open and cfg.get('search_input') is True),('open_search',not search_open and cfg.get('search_buttons') and counts.get('button'))] if v])
     if op in ('cards','more_results'):
         from cards import read_cards
-        require('window' in job and name=='feishu' and cfg.get('read') is True and cfg.get('search_buttons') and cfg.get('result_cards') is True,'search scope')
+        require('window' in job and name=='feishu' and cfg.get('read') is True and (cfg.get('result_cards',True) is True if op=='cards' else cfg.get('search_buttons') and cfg.get('result_cards') is True),'search scope')
         return dict(result,**read_cards(job,h,check))
     if op=='query':
         from searchbox import fill

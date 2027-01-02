@@ -11,13 +11,13 @@ NAME='fast-computer-control'
 HOME=Path(os.environ.get('CODEX_HOME') or Path.home()/'.codex').expanduser().resolve()
 SRC=ROOT/NAME
 DEST=HOME/'skills'/NAME
-RT=HOME/'runtimes'/'fcc068'
+RT=HOME/'runtimes'/'fcc069'
 PY=RT/'Scripts'/'python.exe'
 CFG=HOME/'config.toml'
 RULES=HOME/'AGENTS.md'
-VERSION='0.6.8'
+VERSION='0.6.9'
 OLD='2db434a43199e1123e996f2504b55c193d97df861a0644fd903d80faa4a449d7'
-OLD={OLD,'438aa70059a75249a6bd52b78bc243f01876272f0eb2897309c1f01d066eb7b3','819885bcc5918585ee79dc0d279d993767575c0aa0704b25b9260c0c7b07c692','393c830ac8c923a2a3b5987cd6ecb20125c5d00099360d7e688622d988bd4ea0','afa7cd8c4cf5bbca593185b4964b26684d8210331cdde4c26d019f09f14036a1','b29988c6601d83adc801da9e0efb783d3dd3010e857a16e10f73fa5348784476','083c4f4c4c228a4625256986f9a2961066d5c84cc625553bf9ae755e3217e782','c0356536207093c87dcdb5c1bbae53f48347334d6d2be53cf6cfc8f189268735','6eece1afb453f2b705ea8b62174c224479631f4fe79b815f720562daf57edf98','6062ace5936f50969d09d1aa764d5cf6d26657be37e43a5622886bc815ee6b86','d3888ec3b71fa2f0fc9827010ce6b26ca380ca0cc03b7cc404eed0bba7dd333a','6e1899de58a2a3febfed65eca35d194adbf2a6766054ece1343586f50197cea8','835499c2f4a1191f350e8450f8d300f993f4264eb16dbb63658ca830cb72983a'}
+OLD={OLD,'6a3a9f7c3d96a1fc280288ce2335d57f8a8406f33a5b2515f0100ed868078dd3','438aa70059a75249a6bd52b78bc243f01876272f0eb2897309c1f01d066eb7b3','819885bcc5918585ee79dc0d279d993767575c0aa0704b25b9260c0c7b07c692','393c830ac8c923a2a3b5987cd6ecb20125c5d00099360d7e688622d988bd4ea0','afa7cd8c4cf5bbca593185b4964b26684d8210331cdde4c26d019f09f14036a1','b29988c6601d83adc801da9e0efb783d3dd3010e857a16e10f73fa5348784476','083c4f4c4c228a4625256986f9a2961066d5c84cc625553bf9ae755e3217e782','c0356536207093c87dcdb5c1bbae53f48347334d6d2be53cf6cfc8f189268735','6eece1afb453f2b705ea8b62174c224479631f4fe79b815f720562daf57edf98','6062ace5936f50969d09d1aa764d5cf6d26657be37e43a5622886bc815ee6b86','d3888ec3b71fa2f0fc9827010ce6b26ca380ca0cc03b7cc404eed0bba7dd333a','6e1899de58a2a3febfed65eca35d194adbf2a6766054ece1343586f50197cea8','835499c2f4a1191f350e8450f8d300f993f4264eb16dbb63658ca830cb72983a'}
 def require(ok,err):
     if not ok:raise RuntimeError(err)
 def digest(folder):
@@ -59,7 +59,7 @@ def plan():
         prior=section[NAME]
         require(current and prior.get('args')==params['args'] and prior.get('enabled',True),'custom MCP definition')
         path=prior['command']
-        require(Path(path) in (PY,HOME/'runtimes/fcc067/Scripts/python.exe',HOME/'runtimes/fcc066/Scripts/python.exe',HOME/'runtimes/fcc065/Scripts/python.exe',HOME/'runtimes/fcc064/Scripts/python.exe',HOME/'runtimes/fcc063/Scripts/python.exe',HOME/'runtimes/fcc062/Scripts/python.exe',HOME/'runtimes/fcc061/Scripts/python.exe',HOME/'runtimes/fcc06/Scripts/python.exe',HOME/'runtimes/fcc051/Scripts/python.exe',HOME/'runtimes/fcc05/Scripts/python.exe',HOME/'runtimes/fcc041/Scripts/python.exe',HOME/'runtimes/fcc04/Scripts/python.exe'),'custom MCP path')
+        require(Path(path) in (PY,HOME/'runtimes/fcc068/Scripts/python.exe',HOME/'runtimes/fcc067/Scripts/python.exe',HOME/'runtimes/fcc066/Scripts/python.exe',HOME/'runtimes/fcc065/Scripts/python.exe',HOME/'runtimes/fcc064/Scripts/python.exe',HOME/'runtimes/fcc063/Scripts/python.exe',HOME/'runtimes/fcc062/Scripts/python.exe',HOME/'runtimes/fcc061/Scripts/python.exe',HOME/'runtimes/fcc06/Scripts/python.exe',HOME/'runtimes/fcc051/Scripts/python.exe',HOME/'runtimes/fcc05/Scripts/python.exe',HOME/'runtimes/fcc041/Scripts/python.exe',HOME/'runtimes/fcc04/Scripts/python.exe'),'custom MCP path')
         if path==str(PY):c2=c
         else:
             # Preserve TOML quoting (Codex may rewrite Windows paths as literal strings).
@@ -101,7 +101,7 @@ def install():
     setup()
     test(SRC)
     stamp=datetime.datetime.now().strftime('%Y%m%d-%H%M%S')+'-'+uuid4().hex[:6]
-    bak=HOME/'backups'/('fcc068-'+stamp)
+    bak=HOME/'backups'/('fcc069-'+stamp)
     bak.mkdir(parents=True)
     for p in (RULES,CFG):
         if p.exists():shutil.copy2(p,bak/p.name)

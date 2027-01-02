@@ -6,7 +6,7 @@ import sys,json
 from measure import Client,base
 def check(c,task):
     job={'kind':task}
-    if task=='wechat':job['compare']=True
+    if task=='wechat':job.update(compare=True,foreground=True)
     elif task=='inventory':job['summary']=True
     elif task=='site':job.update(path='/products',compare=True)
     elif task=='navigation':job=dict(kind='site',path='/products',click=True)

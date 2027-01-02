@@ -6,9 +6,13 @@ Windows x64 用户双击 FCC-Install.exe，选好客户端，点「安装并验�
 
 **A Windows Skill and local MCP server for Codex.** Batch repeatable actions, check results, and compare equivalent routes. [English guide](README.en.md) · [历次更新与速度对比](CHANGELOG.md)
 
-[下载 v0.6.8](https://github.com/Zeon369258/fast-computer-control/releases/download/v0.6.8/fast-computer-control-v0.6.8-windows.zip) · [安装说明](AGENTS.md) · [使用示例](fast-computer-control/SKILL.md) · [报告问题](https://github.com/Zeon369258/fast-computer-control/issues/new/choose)
+[下载 v0.6.9](https://github.com/Zeon369258/fast-computer-control/releases/download/v0.6.9/fast-computer-control-v0.6.9-windows.zip) · [安装说明](AGENTS.md) · [使用示例](fast-computer-control/SKILL.md) · [报告问题](https://github.com/Zeon369258/fast-computer-control/issues/new/choose)
 
 在 Windows 上让 Codex 连填六个字段，时间都花在哪里？这个项目把能预先确定的步骤放进一次本地调用，执行后再核对结果。碰到窗口变化、焦点不对或原值不符，先停下来检查。
+
+## V0.6.9 更新
+
+飞书查消息、查审批优先用已授权的用户接口。Excel 等应用可接宿主的只读 MCP，WPS 用隔离表。默认不会为搜索切到飞书前台。已有接口权限和当前账号决定能看到哪些记录。详见[后台操作](fast-computer-control/APPS.md)。
 
 ## V0.6.8 更新
 
@@ -24,7 +28,7 @@ Windows x64 用户双击 FCC-Install.exe，选好客户端，点「安装并验�
 
 在已授权的 Chrome 标签里批量读取、填表、选择、悬停、滚动、点击并回读。支持按原图匹配带复选框的图库，以及单独授权的文件选择。浏览器内完成，模块不调用系统键鼠，不取登录凭据，不另开调试端口。操作仍会改变目标页面，遇到验证、接管、结果不明就停。
 
-需要支持本地模块的 Codex Chrome 宿主。单独调用 auto 的 chrome 任务只会返回模块地址与 executed=false。以模块动作回执和页面结果为准。支持未修改的 0.6.4 至 0.6.6 升级，保留各机配置。详见[现有 Chrome 指南](https://github.com/Zeon369258/fast-computer-control/blob/v0.6.8/fast-computer-control/CHROME.md)。
+需要支持本地模块的 Codex Chrome 宿主。单独调用 auto 的 chrome 任务只会返回模块地址与 executed=false。以模块动作回执和页面结果为准。支持未修改的 0.6.4 至 0.6.6 升级，保留各机配置。详见[现有 Chrome 指南](https://github.com/Zeon369258/fast-computer-control/blob/v0.6.9/fast-computer-control/CHROME.md)。
 
 后台图库选图会临时请求浏览器持续绘制，滚到目标图再点击。已有录屏或不允许此请求时设置 position:false。本机测试中，9 次选图确认全部低于 1 秒，最慢 872 毫秒，中位数从 732 毫秒升至 830 毫秒。第 10 次在图库加载时遇到人工验证，未进入选图。完整流程中位数为 2.57 秒。详见[重复任务与跨应用示例](fast-computer-control/WORKFLOW.md)。[查看样本、超时和计时范围](CHANGELOG.md)。
 
@@ -56,7 +60,7 @@ Windows x64 用户双击 FCC-Install.exe，选好客户端，点「安装并验�
 .\Install.ps1 -Check
 ~~~
 
-安装器使用当前用户的 CODEX_HOME，默认是用户目录下的 .codex。它在 runtimes/fcc068 创建独立 Python 环境，在 skills 下放置技能，向 AGENTS.md 和 config.toml 合并专属配置，并在 backups 中保存原文件。已有同名自定义版本时会停止。新开 Codex 会话检查工具发现情况。
+安装器使用当前用户的 CODEX_HOME，默认是用户目录下的 .codex。它在 runtimes/fcc069 创建独立 Python 环境，在 skills 下放置技能，向 AGENTS.md 和 config.toml 合并专属配置，并在 backups 中保存原文件。已有同名自定义版本时会停止。新开 Codex 会话检查工具发现情况。
 
 ## 第一次试用
 
@@ -70,7 +74,7 @@ Windows x64 用户双击 FCC-Install.exe，选好客户端，点「安装并验�
 {"jobs":[{"kind":"status"}]}
 ~~~
 
-应返回 0.6.8。安装了 WPS 表格后，还可在新建的独立工作簿里验证四个样本单元格。默认不保存文件。
+应返回 0.6.9。安装了 WPS 表格后，还可在新建的独立工作簿里验证四个样本单元格。默认不保存文件。
 
 ~~~json
 {"jobs":[{"rows":[["Sample A",12],["Sample B",18]]}]}
