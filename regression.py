@@ -125,3 +125,20 @@ except ValueError:pass
 else:raise AssertionError('partial handoff')
 assert not dest
 print('catalog, reconciliation and guarded handoff passed')
+
+from ledger import ledger
+def totals(debits,refs):
+    return ledger(dict(kind='ledger',currency='USD',base='EUR',rate='0.50',
+        left=[[str(i),v,None] for i,v in enumerate(debits)],
+        right=[[str(i),1,v] for i,v in enumerate(refs)]))
+assert totals([1],[None])['estimate']==1
+assert totals([1,2,3],[3])['groups'][0]['status']=='ambiguous'
+assert totals([2,4],[2,6])['unassigned']==[0,1]
+assert totals([2,4],[6])['unassigned']==[]
+assert totals([2,4],[3])['groups'][0]['status']=='no_match'
+assert totals([1]*17,[3])['groups'][0]['status']=='over_limit'
+for invalid in [0,True,1.1,-3]:
+    try:totals([invalid],[None])
+    except ValueError:pass
+    else:raise AssertionError('bad amount accepted')
+print('ledger grouping, overlap, ambiguity, rounding and limits passed')

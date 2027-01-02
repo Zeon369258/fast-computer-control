@@ -30,7 +30,7 @@ def run(full=False):
                 return None if fail else json.loads(x)
             status=dict(kind='status')
             start=go(status)[0]
-            check(start['version']=='0.6.7','version')
+            check(start['version']=='0.6.8','version')
             check(go(dict(kind='capabilities'))[0]['trace']['outcome']=='ok','trace')
             go(dict(kind='windows',op='click',target='Unknown'),fail=True)
             go(dict(kind='web',url='http://localhost/admin'),fail=True)
@@ -41,6 +41,10 @@ def run(full=False):
             go(dict(kind='capture',sources=[],armed=False),fail=True)
             row=['001','2026-12-01','JPY',50]
             check(go(dict(kind='reconcile',left=[row],right=[row]))[0]['counts']['equal']==1,'comparison')
+            sample=go(dict(kind='ledger',base='EUR',currency='USD',rate='0.90',
+                           left=[['a',100,None],['b',300,None]],right=[['c',360,400]]))[0]
+            check(sample['difference']==0 and sample['groups'][0]['indices']==[0,1],'ledger')
+            go(dict(kind='workbook',armed=False,sheets=[]),fail=True)
             host=go(dict(kind='chrome'))[0]
             check(host['version']==start['version'] and host['module']==(base/'chrome.mjs').as_uri() and not host['executed'] and host['learning']=='local verified route medians' and
                   host['trace']['outcome']=='not_executed','chrome host boundary')

@@ -2,7 +2,7 @@
 // Fast Computer Control | Copyright (C) 2026 Zeon369258
 // https://github.com/Zeon369258/fast-computer-control | See NOTICE (GPL 7b)
 // Loaded in the browser host, never by the website. No listener or stored login.
-export const version = '0.6.7';
+export const version = '0.6.8';
 const requireOK = (ok, why) => { if (!ok) throw Error('FCC: '+why); };
 const pins = new WeakSet();
 const busy = new Set();
@@ -527,7 +527,7 @@ import {history as routeHistory} from './history.mjs';
 async function frameLayout(tab,pin,frame,metrics){
   const cdp=await tab.capabilities.get('cdp');
   const {frameTree}=await cdp.send('Page.getFrameTree',{});
-  const {executionContextId:contextId}=await cdp.send('Page.createIsolatedWorld',{frameId:frameTree.frame.id,worldName:'FCC 0.6.7 picker'});
+  const {executionContextId:contextId}=await cdp.send('Page.createIsolatedWorld',{frameId:frameTree.frame.id,worldName:'FCC 0.6.8 picker'});
   const invoke=async(fn,args)=>{
     const r=await cdp.send('Runtime.evaluate',{contextId,returnByValue:true,
       awaitPromise:true,expression:'('+fn.toString()+')('+JSON.stringify(args)+')'});

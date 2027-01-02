@@ -3,15 +3,15 @@ name: fast-computer-control
 description: Windows 原生应用、WPS、飞书、钉钉、微信、企微、小红书、知乎、抖音、TikTok、X、Facebook、Instagram 等、手机与电脑跨应用核对、浏览器操控首选。单次或重复均触发，包括复用已登录 Chrome、网页填表、素材库选图、授权上传、查看设备在线、检查程序窗口、查网页标题和链接、WPS 表格、微信搜索、聚水潭库存、ToDesk、点击输入和滚动。用户无需点名工具。
 ---
 
-# Fast Computer Control V0.6.7
+# Fast Computer Control V0.6.8
 
 公开版默认关闭微信、聚水潭、ToDesk 与窗口枚举。仅在用户授权后在服务环境 FCC_ENABLE 中逐个列出要启用的 kind。已配置的操作直接调用 auto，无需查找 README。设备状态用 office_online 加 machine，窗口统计用 inspect 加 app，官网用 web 加 url，临时表格用 wps 加 rows。不得自动扩权。署名和许可见随附 NOTICE、LICENSE。
 
-手机与电脑跨应用核对时，手机沿用现有授权手机工具。飞书等 Windows 客户端先用 FCC auto 的 kind=app、app=feishu、op=locate，按 SKILL.md 在同一窗口 match 或 read。inspect 只数窗口。支持的桌面应用不得直接跳到内置操控。分别核验来源、账号、日期、币种、金额及唯一业务标识。仅可见文字命中不能判定已报销。无权限、未暴露控件或匹配不唯一时说明原因，禁止扩大授权、重放或自动操作审批。
+手机与电脑跨应用核对时，手机沿用现有授权手机工具。飞书等 Windows 客户端先用 FCC auto 的 kind=app、app=feishu、op=adapt，按 SKILL.md 在同一窗口 match 或 read。inspect 只数窗口。支持的桌面应用不得直接跳到内置操控。分别核验来源、账号、日期、币种、金额及唯一业务标识。仅可见文字命中不能判定已报销。无权限、未暴露控件或匹配不唯一时说明原因，禁止扩大授权、重放或自动操作审批。
 
 ## 桌面应用
 
-先看 [APPS.md](APPS.md)。auto 的 catalog 加 app 查询路径，app 的 survey 检查可见控件，capture 把获准的唯一标签写入 WPS 临时表，reconcile 核对来源数据。社媒网站用 chrome 加 app，在现有标签执行 siteScope、readSite。目录不代表可用或授权。
+先核已授权的本机文件，使用 app adapt 选择已配置路径。飞书客户端按实际搜索面板用 open_search、query、cards 及 more_results，不要在聊天框输入。ledger 核对多笔合计及原币候选，workbook 输出多张临时工作表。先看 [APPS.md](APPS.md)。auto 的 catalog 加 app 查询路径，app 的 survey 检查可见控件，capture 把获准的唯一标签写入 WPS 临时表，reconcile 核对来源数据。社媒网站用 chrome 加 app，在现有标签执行 siteScope、readSite。目录不代表可用或授权。
 
 ## 重复与跨应用任务
 
@@ -43,7 +43,7 @@ description: Windows 原生应用、WPS、飞书、钉钉、微信、企微、�
 独立运行 scripts/verify.py 做安全冒烟测试。附加 --full 时还会验证 WPS 临时导出。scripts/measure.py 在交互桌面显示两个测试窗口并短暂控制鼠标，须先确认用户要实测，保持前台空闲。scripts/check_office.py 仅用隔离 WPS 验证复用。依赖为 64 位 Python 3.11、requirements.txt、Chrome 和对应桌面软件。
 
 
-## V0.6.7 业务操作与选路
+## V0.6.8 业务操作与选路
 
 每个示例对象均为 auto 的 jobs 数组中的一项。首次用已授权的可逆测试比较时传 compare 为 true。微信与官网分别计时，只对等价结果选择当前连接内中位耗时较低的方式。未测量的首次调用用默认路径。点击、真实键鼠、可见数据和实时 API 语义不同，不能相互替换。失败时核实状态后再选路，不自动重放。
 

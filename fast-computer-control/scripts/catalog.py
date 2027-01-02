@@ -27,7 +27,7 @@ def describe(job):
             native_hint=entry.get('exe',[]),hosts=entry.get('hosts',[]),
             configured=key in configured,read=cfg.get('read') is True,
             navigation=bool(cfg.get('tabs')),search=bool(cfg.get('search_ids')),
-            next_jobs=(['app:locate'] if key in configured else [])+
+            next_jobs=(['app:adapt'] if key in configured else [])+
             (['chrome:bind'] if entry.get('hosts') else [])+
             (['wps:scratch'] if key=='wps' else []))
     group=job.get('group')

@@ -29,17 +29,21 @@ def run(job):
     from desktop import a,u,pat,one
     name=alias(job['app'])
     cfg=policy().get(name)
+    if cfg is None and job.get('op')=='adapt':
+        from catalog import describe
+        info=describe(dict(kind='catalog',app=name))
+        return dict(info,state='not_configured',bound=False)
     require(isinstance(cfg,dict),'app not configured')
     path=Path(cfg['exe'])
     require(path.is_absolute() and path.drive[1:]==':' and path.suffix.lower()=='.exe'
             and path.is_file() and path.resolve()==path,'app path')
     op=job.get('op','locate')
     base={'kind','op','app'}
-    keys={'position':{'control_id'},'scroll':{'control_id','before','direction','armed'},'survey':set(),'field':{'control_id'},'search':{'control_id','before','value','armed'},'locate':set(),'tabs':set(),'match':{'terms'},'read':{'terms'},'tab':{'target','armed','window','pid','before'}}
+    keys={'cards':{'query','terms'},'more_results':{'query','armed'},'query':{'armed','before','value'},'adapt':set(),'restore':{'armed'},'open_search':{'armed'},'position':{'control_id'},'scroll':{'control_id','before','direction','armed'},'survey':set(),'field':{'control_id'},'search':{'control_id','before','value','armed'},'locate':set(),'tabs':set(),'match':{'terms'},'read':{'terms'},'tab':{'target','armed','window','pid','before'}}
     require(op in keys and set(job)<=base|keys[op]|{'window','pid'} and
             ('window' in job)==('pid' in job),'app request')
     def identity(h):
-        if not g.IsWindowVisible(h) or g.IsIconic(h) or g.GetAncestor(h,2)!=h:
+        if not g.IsWindowVisible(h) or (g.IsIconic(h) and op not in ("adapt","restore")) or g.GetAncestor(h,2)!=h:
             return None
         pid=wp.GetWindowThreadProcessId(h)[1]
         handle=api.OpenProcess(0x1000,False,pid)
@@ -65,11 +69,62 @@ def run(job):
             return True
         g.EnumWindows(collect,None)
         if len(found)!=1:
-            require(op=='locate','ambiguous window')
-            return dict(route='uia',app=name,windows=found,bound=False)
+            require(op in ('locate','adapt'),'ambiguous window')
+            return dict(route='uia',app=name,windows=found,bound=False,executed=False,state='ambiguous' if found else 'not_visible')
         h,pid=found[0]
     check()
     result=dict(route='uia',app=name,window=h,pid=pid,bound=True)
+    if op=='adapt':
+        if g.IsIconic(h):
+            return dict(result,state='minimized',executed=False)
+        status=run(dict(kind='app',app=name,op='survey',window=h,pid=pid))
+        counts=status['visible_controls']
+        check()
+        search_open=False
+        if name=='feishu' and cfg.get('search_buttons') and g.GetForegroundWindow()==h:
+            from searchbox import focused_search
+            search_open=focused_search(h,pid)==''
+        return dict(status,state='ready' if counts else 'no_controls',
+                    candidates=[k for k,v in [('match',counts.get('text') or counts.get('button')),
+                        ('tabs',cfg.get('tabs') and counts.get('tab')),
+                        ('field',cfg.get('field_ids') and counts.get('edit')),
+                        ('search',cfg.get('search_ids') and counts.get('edit')),
+                        ('query',search_open and cfg.get('search_input') is True),('open_search',not search_open and cfg.get('search_buttons') and counts.get('button'))] if v])
+    if op in ('cards','more_results'):
+        from cards import read_cards
+        require('window' in job and name=='feishu' and cfg.get('read') is True and cfg.get('search_buttons') and cfg.get('result_cards') is True,'search scope')
+        return dict(result,**read_cards(job,h,check))
+    if op=='query':
+        from searchbox import fill
+        require(name=='feishu' and cfg.get('search_buttons') and cfg.get('search_input') is True and 'window' in job and job.get('armed') is True and job.get('before')=='','scope')
+        fill(h,pid,job['value'],check)
+        return dict(result,verified=True,submitted=False)
+    if op in ('restore','open_search'):
+        from desktop import find,wait_for
+        require('window' in job and job.get('armed') is True,'explicit window')
+        require(not any(api.GetAsyncKeyState(k)&32768 for k in (1,2,16,17,18,91,92)),'busy')
+        if op=='restore':
+            require(g.IsIconic(h),'already visible')
+            check()
+            g.ShowWindow(h,4)
+            wait_for(lambda:not g.IsIconic(h) and g.IsWindowVisible(h))
+            check()
+            return dict(result,verified=True)
+        ids=cfg.get('search_buttons')
+        require(isinstance(ids,list) and ids,'search disabled')
+        def edits():
+            check()
+            return [e for e in find(a.ElementFromHandle(h),50004)
+                    if not e.CurrentIsOffscreen and e.CurrentIsEnabled and not e.CurrentIsPassword]
+        button=one([e for e in find(a.ElementFromHandle(h),50000)
+                    if not e.CurrentIsOffscreen and e.CurrentIsEnabled and e.CurrentAutomationId in ids
+                    and e.CurrentName.strip().lower() in ('搜索','search','搜索（ctrl＋k）','search (ctrl+k)')])
+        require(not edits(),'existing editor')
+        check()
+        pat(button,'Invoke').Invoke()
+        from searchbox import focused_search
+        wait_for(lambda:(name=='feishu' and focused_search(h,pid)=='') or len(edits())==1,3)
+        return dict(result,verified=True)
     if op=='locate':return result
     if op=='survey':
         cache=a.CreateCacheRequest()
