@@ -28,7 +28,13 @@ jobs:
       - name: Build and test in an isolated directory
         run: python installer/build.py $env:TAG
       - name: Check bootstrap, repair and MCP in isolation
-        run: python installer/check.py
+        # Use a canonical, non-aliased temporary path for older tagged tests too.
+        run: |
+          $sandbox = Join-Path $env:GITHUB_WORKSPACE "installer-fixture-$env:GITHUB_RUN_ID"
+          New-Item -ItemType Directory -Path $sandbox -ErrorAction Stop | Out-Null
+          $env:TMP = $sandbox
+          $env:TEMP = $sandbox
+          python installer/check.py
       - name: Publish and verify release assets
         env:
           GH_TOKEN: ${{ github.token }}

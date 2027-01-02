@@ -3,7 +3,7 @@
 import tempfile,subprocess,json,os,sys
 from pathlib import Path
 with tempfile.TemporaryDirectory() as td:
- t=Path(td)
+ t=Path(td).resolve()
  env=dict(os.environ,LOCALAPPDATA=str(t/'local'),APPDATA=str(t/'roaming'),CODEX_HOME=str(t/'codex'),PATH=os.environ["SystemRoot"]+r'\System32',TEMP=td,TMP=td)
  cfg=t/'roaming/Claude/claude_desktop_config.json'
  cfg.parent.mkdir(parents=True)
