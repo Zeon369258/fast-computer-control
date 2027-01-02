@@ -125,3 +125,9 @@ FCC_SITES = '{"https://example.org":{"paths":["/"],"title":"Example Domain"}}'
 > Fast Computer Control · Zeon369258 · https://github.com/Zeon369258/fast-computer-control
 
 独立生成且未包含受许可材料的成果不因使用本工具而自动受 GPL 约束。本项目与所提及的平台无官方隶属关系。
+
+## 联系方式 · Contact
+
+想交流使用经验或洽谈合作，欢迎私信我：[X @PreacherZAI](https://x.com/PreacherZAI) · [Instagram @preacherzai](https://www.instagram.com/preacherzai/)。
+
+安装问题和功能建议请提交到 [GitHub Issues](https://github.com/Zeon369258/fast-computer-control/issues)。如发现安全漏洞，请按[安全说明](SECURITY.md)私下报告。
