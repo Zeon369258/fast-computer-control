@@ -85,7 +85,10 @@ def route(job,perform):
     from apps import run
     app=alias(job['app'])
     op=job.get('op')
-    if app=='feishu' and op in READS:return feishu(job)
+    if app=='feishu' and op in READS:
+        from fallback import follow
+        require(type(job.get('foreground',False)) is bool,'foreground')
+        return follow(job,feishu({k:v for k,v in job.items() if k!='foreground'}))
     if app in ('excel','word','powerpoint','sheets') and op=='sessions':
         require(set(job)<={'kind','op','app'},'surface only')
         return stop('host_call_required',route='host-mcp',tool=DOC,arguments=dict(surface=app))

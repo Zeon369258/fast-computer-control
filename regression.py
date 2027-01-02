@@ -170,3 +170,24 @@ with m.patch.object(bg,'cli_path',return_value='test'),m.patch.object(bg,'invoke
         except RuntimeError:pass
         else:raise AssertionError('invalid filter')
 print('Background API, host MCP, identity and no foreground PASS')
+
+from fallback import empty,follow
+page=dict(tasks=[],count=0,has_more=False)
+request=dict(app='feishu',op='handled',query='sample')
+receipt=dict(data=page,identity='user',scope='handled',executed=True)
+assert empty(request,receipt)
+for opt in [dict(since='date'),dict(cursor='page'),dict(op='messages')]:
+    assert not empty(dict(request,**opt),receipt)
+for change in [dict(tasks=[1]),dict(count=1),dict(has_more=True),dict(total=2)]:
+    assert not empty(request,dict(receipt,data=dict(page,**change)))
+for change in [dict(identity='bot'),dict(executed=False),dict(scope='pending'),dict(data={})]:
+    assert not empty(request,dict(receipt,**change))
+with m.patch('apps.policy',return_value=dict(feishu=dict(empty_search_button='test',read=True))),m.patch('apps.run') as run:
+    assert follow(dict(request,foreground=False),receipt)==receipt
+    run.assert_not_called()
+    run.side_effect=[dict(window=1,pid=2,bound=True),dict(cards=[['sample']])]
+    assert follow(request,receipt)['fallback']=='loaded_search'
+    assert run.call_count==2
+assert not server.needs_indicator(dict(kind='app',op='read'))
+assert server.needs_indicator(dict(kind='app',op='query',foreground=True))
+print('Verified empty first page and local client boundaries PASS')

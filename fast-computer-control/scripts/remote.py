@@ -43,6 +43,7 @@ def verify_remote(machine):
     old=api.GetCursorPos()
     require(not any(api.GetAsyncKeyState(k)&32768 for k in (1,2,16,17,18,91,92)),'busy')
     try:
+        guard()
         api.SetCursorPos(pt)
         wait_for(lambda:api.GetCursorPos()==pt,.2)
         require(check(h,pt,(246,54,178)) and api.GetCursorPos()==pt,'wrong surface')
@@ -53,6 +54,7 @@ def verify_remote(machine):
         wait_for(lambda:check(h,pt,(25,232,131)),12)
         return {'route':'ToDesk visual','verified_cells':20}
     finally:
+        guard()
         if api.GetCursorPos()==pt:api.SetCursorPos(old)
 
 

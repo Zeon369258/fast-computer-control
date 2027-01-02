@@ -14,6 +14,8 @@ def require(ok,reason):
     if not ok: raise ValueError(reason)
 
 def guard():
+    from indicator import checkpoint
+    checkpoint()
     require(not api.GetAsyncKeyState(27)&0x8000,"Esc held, stopped")
 
 bindings={}
@@ -68,6 +70,7 @@ def physical(w,e,value):
         require(gui.GetForegroundWindow()==w and gui.WindowFromPoint(api.GetCursorPos())==e,"focus changed")
         guard()
         def send(records):
+            guard()
             buf=b"".join(records)
             require(ct.windll.user32.SendInput(len(records),buf,40)==len(records),"input failed")
         require(ct.sizeof(ct.c_void_p)==8,"64-bit Windows only")
@@ -91,6 +94,7 @@ def physical(w,e,value):
             require(time.monotonic()<end,"input mismatch")
             ct.windll.kernel32.SwitchToThread()
     finally:
+        guard()
         if old!=pt and api.GetCursorPos()==pt: api.SetCursorPos(old)
 
 def directed(w,e,value):

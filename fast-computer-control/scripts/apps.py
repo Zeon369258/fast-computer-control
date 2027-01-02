@@ -43,6 +43,8 @@ def run(job):
     require(op in keys and set(job)<=base|keys[op]|{'window','pid'} and
             ('window' in job)==('pid' in job),'app request')
     def identity(h):
+        # An IME toolbar can share the application PID, even as a top-level window.
+        if name=='feishu' and g.GetClassName(h)=='QQPinyinStatusWndTSF':return None
         if not g.IsWindowVisible(h) or (g.IsIconic(h) and op not in ("adapt","restore")) or g.GetAncestor(h,2)!=h:
             return None
         pid=wp.GetWindowThreadProcessId(h)[1]
@@ -121,6 +123,7 @@ def run(job):
                     and e.CurrentName.strip().lower() in ('搜索','search','搜索（ctrl＋k）','search (ctrl+k)')])
         require(not edits(),'existing editor')
         check()
+        guard()
         pat(button,'Invoke').Invoke()
         from searchbox import focused_search
         wait_for(lambda:(name=='feishu' and focused_search(h,pid)=='') or len(edits())==1,3)
@@ -165,6 +168,7 @@ def run(job):
         check()
         require(g.GetForegroundWindow()==h and not any(api.GetAsyncKeyState(k)&32768
                 for k in (1,2,16,17,18,91,92)),'busy')
+        guard()
         region.Scroll(2,4 if direction=='down' else 1)
         end=container().CurrentVerticalScrollPercent
         require(0<=end<=100 and (end>start if direction=='down' else end<start),'scroll readback')
@@ -194,6 +198,7 @@ def run(job):
         check()
         require(g.GetForegroundWindow()==h and not any(api.GetAsyncKeyState(k)&32768
                 for k in (1,2,16,17,18,91,92)) and target.CurrentValue=='','busy or changed')
+        guard()
         target.SetValue(value)
         require(field().CurrentValue==value,'search readback')
         check()
@@ -228,6 +233,7 @@ def run(job):
         require(tab(job['before']).CurrentIsSelected and not dest.CurrentIsSelected,'tab state')
         check()
         require(g.GetForegroundWindow()==h and not any(api.GetAsyncKeyState(k)&32768 for k in (1,2,16,17,18,91,92)),'busy')
+        guard()
         dest.Select()
         require(tab(job['target']).CurrentIsSelected and not tab(job['before']).CurrentIsSelected,'tab verification')
         check()

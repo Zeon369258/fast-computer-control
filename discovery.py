@@ -20,7 +20,7 @@ def send(i,method,params):
                 return a['result']
         raise TimeoutError(method)
 try:
-    send(1,'initialize',dict(clientInfo=dict(name='fcc_check',title='FCC',version='0.6.9'),capabilities={'experimentalApi':True}))
+    send(1,'initialize',dict(clientInfo=dict(name='fcc_check',title='FCC',version='0.7.0'),capabilities={'experimentalApi':True}))
     send(None,'initialized',{})
     skills=send(2,'skills/list',dict(cwds=[os.getcwd()],forceReload=True))
     matches=[s['enabled'] for x in skills['data'] for s in x['skills'] if s['name']==name]

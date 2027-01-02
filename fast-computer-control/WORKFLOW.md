@@ -57,6 +57,6 @@ const report = await flow.next(item,{id:workId,scope,approved:true});
 
 在解压目录运行 node learning-check.mjs。它在临时用户目录启动独立进程，用可控耗时测试首次发现、跨进程选择、校验失败、过期和损坏恢复，不能当作真实业务跑分。
 
-## 0.6.9 图库路径
+## 0.7.0 图库路径
 
 自动选图默认请求临时绘制。若标签已有录屏或不允许该请求，给 pickerWorkflow 传 position:false。新路径会先确认滚动区域，符合条件时仅选择 renderWheel。通用工作流仍在等价的已授权路线间试用和学习。node picker-check.mjs 可独立检查定位失败、遮挡、重复点击保护和停止绘制等场景。

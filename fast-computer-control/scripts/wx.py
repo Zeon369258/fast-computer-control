@@ -39,12 +39,14 @@ def search(text,method):
         require(g.WindowFromPoint(pt)==h,'search obscured')
         old=api.GetCursorPos()
         try:
+            guard()
             api.SetCursorPos(pt)
             wait_for(lambda:api.GetCursorPos()==pt,.2)
             safe()
             require(g.WindowFromPoint(pt)==h and api.GetCursorPos()==pt,'cursor')
             send([struct.pack('<I4xiiiII4xQ',0,0,0,0,f,0,0) for f in (2,4)])
         finally:
+            guard()
             if api.GetCursorPos()==pt:api.SetCursorPos(old)
     f=wait_for(focus)
     v=pat(f,'Value')
@@ -57,14 +59,19 @@ def search(text,method):
                     return True
         return False
     try:
+        guard()
         v.SetValue(text)
         wait_for(lambda:v.CurrentValue==text and matched(),3)
     finally:
         if g.GetForegroundWindow()==h and focus() and a.CompareElements(f,focus()) and v.CurrentValue==text:
+            guard()
             v.SetValue('')
             safe()
             if focus() and a.CompareElements(f,focus()) and v.CurrentValue=='':
-                send([key(27),key(27,True)])
+                # Address only the verified window. Global Esc belongs to the user.
+                guard()
+                g.PostMessage(h,0x100,27,0x10001)
+                g.PostMessage(h,0x101,27,0xC0010001)
     time.sleep(.1)
     wait_for(lambda:not any(q.CurrentClassName=='mmui::SearchContentPopover' for _,q in roots()))
     label(r)
